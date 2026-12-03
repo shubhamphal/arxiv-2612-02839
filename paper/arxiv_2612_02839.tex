@@ -1,0 +1,648 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{conjecture}[theorem]{Conjecture}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandecl}[1]{\texttt{#1}}
+\newcommand{\capf}{\mathrm{cap}}
+\newcommand{\iw}{\mathrm{iw}}
+\newcommand{\cov}{\mathrm{cov}}
+\newcommand{\dist}{\mathrm{dist}}
+
+\emergencystretch=1.5em
+\raggedbottom
+
+\title[Vertex-Weighted Graph Burning: Refutation, Two-Phase Bounds, and Spiders]{Vertex-Weighted Graph Burning: Refutation of the Square-Root Conjecture, Sharp Two-Phase Bounds, and Spiders}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 05C57, 05C85; Secondary 05C05, 05C12, 05C69, 68R10}
+\keywords{Graph burning, vertex-weighted graph burning, $q$-burning, burning number conjecture, tree decomposition, partial domination, spiders}
+
+\begin{document}
+
+\begin{abstract}
+In vertex-weighted graph burning, each vertex $v$ of a nonempty finite simple graph $G$ carries a positive integer transmission delay $w(v)$: at most one inactive vertex is ignited as a new source per round, a vertex first activated in round $t$ spreads to all neighbors in round $t + w(v)$, and the vertex-weighted burning number $b_w(G)$ is the minimum round by which every vertex is active. Ali Abdoli Masinan, Ayda Ataiy, Hourieh Mehrabiun, and Mohammad Reza Rahmani conjectured that every connected graph $G$ of order $n$ with maximum weight $w_{\max}$ satisfies $b_w(G) \le \lceil \sqrt{n w_{\max}} \rceil$, and asked whether this bound holds for every vertex-weighted spider. We resolve both problems and determine the exact extremal bounds for the two-phase regime. First, we disprove the conjecture using a family of trees $G_k$ of order $5k$ and maximum degree at most $4$ formed by linking $k$ subdivided stars $S(2, 2)$ along their centers. For $k = 4$ and uniform weight $5$, $G_4$ has order $20$ and $b_w(G_4) = 11 > 10 = \lceil \sqrt{20 \cdot 5} \rceil$. For every $m \ge 1$, $G_{3m + 1}$ with uniform weight $W_m = 4m + 1$ has order $n_m = 15m + 5$ and $b_{W_m}(G_{3m + 1}) = 8m + 3$, whereas $\lceil \sqrt{n_m W_m} \rceil \le 8m + 2$; thus the additive excess exceeds $(8 - 2\sqrt{15}) m - 1 \to \infty$, the ratio $b_{W_m}(G_{3m + 1}) / \sqrt{n_m W_m}$ tends to $4 / \sqrt{15} > 1$ (showing that $w_{\max} = o(n)$ cannot be dropped from the asymptotic bound $(1 + o(1)) \sqrt{n w_{\max}}$), and the $q$-burning number satisfies $b_{W_m}(G_{3m + 1}) = 3 > 2 = \lceil \sqrt{n_m / W_m} \rceil$. Moreover, for every integer $W \ge 5$ there exists a tree of maximum degree at most $4$ and uniform weight $W$ violating $\lceil \sqrt{n W} \rceil$. Second, by partitioning spanning trees into star-subdivision atoms, we prove that whenever $w_{\max} \le W \le B \le 2W$, $n \le 3B - 2W$, and $4n \le 10B - 5W$, every connected graph satisfies $b_w(G) \le B$. Hence $4n \le 15 w_{\max}$ implies $b_w(G) \le 2 w_{\max}$ and $b_w(G) < (4 / \sqrt{15}) \sqrt{n w_{\max}} + 1$, and $b_w(G) \le \lceil \sqrt{n w_{\max}} \rceil$ holds whenever $n \le ((15 + 5\sqrt{5}) / 8) w_{\max}$ while failing near every ratio in $((15 + 5\sqrt{5}) / 8, 4)$. Third, every tree with at most one vertex of degree at least $3$ and $w_{\max} \le W$ satisfies $b_w(T) \le B$ whenever $n \le \sum_{r = 0}^{B - 1} (2 \lfloor r / W \rfloor + 1)$, yielding $b_w(T) \le \lceil \sqrt{n w_{\max}} \rceil$ for every vertex-weighted spider. All results are formally verified in Lean~4.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+Graph burning, introduced by Bonato, Janssen, and Roshanbin~\cite{BJR16}, is a discrete-time contagion process measuring how rapidly influence spreads through a network when one new source is activated per round and active vertices propagate to their neighbors in subsequent rounds. Writing $b(G)$ for the classical burning number of a nonempty finite simple graph $G$, Bonato, Janssen, and Roshanbin~\cite{BJR16} determined $b(P_n) = \lceil \sqrt{n} \rceil$ for the path $P_n$ of order $n$ and reduced connected graphs to their spanning trees; together with Bessy, Rautenbach, and Roshanbin~\cite{BBJRR17,BBJRR18}, they posed the burning number conjecture asserting that $b(G) \le \lceil \sqrt{n} \rceil$ for every connected graph $G$ of order $n$, established NP-completeness even on trees of maximum degree $3$ and on path forests and spiders~\cite{BBJRR17}, and proved general upper bounds of order $O(\sqrt{n})$~\cite{BBJRR18}. Subsequent work progressively narrowed the leading constant, including the bound $b(G) \le \lceil \sqrt{(4 / 3) n} \rceil + 1$ of Bastide, Bonamy, Bonato, Charbit, Kamali, Pierron, and Rabie~\cite{BBBCKPR23} and the asymptotic theorem $b(G) \le (1 + o(1)) \sqrt{n}$ of Norin and Turcotte~\cite{NT24}. For structured tree classes, Bonato and Lidbetter~\cite{BL19} proved that every spider of order $n$ satisfies $b(T) \le \lceil \sqrt{n} \rceil$, and Tan and Teh~\cite{TT20} established sharper burnability thresholds for spiders and path forests. In a multi-source extension introduced by Mondal, Rajasingh, Parthiban, and Rajasingh~\cite{MRPR22}, up to $q \ge 1$ new sources are chosen in each round under unit propagation delay, and the resulting $q$-burning number $b_q(G)$ satisfies $b_q(P_n) = \lceil \sqrt{n / q} \rceil$.
+
+To model heterogeneous transmission latency, Ali Abdoli Masinan, Ayda Ataiy, Hourieh Mehrabiun, and Mohammad Reza Rahmani~\cite{AAMR26} introduced vertex-weighted graph burning. Each vertex $v$ of a nonempty finite simple undirected graph $G = (V, E)$ carries a positive integer weight $w(v) \in \mathbb{Z}_{> 0}$, with maximum weight $w_{\max} = \max_{v \in V} w(v)$. The process evolves in discrete rounds $1, 2, \ldots$ starting with all vertices inactive. In round $t$, at most one vertex inactive at the start of round $t$ is selected as a source and activated immediately; concurrently, every vertex $u$ whose first activation occurred in an earlier round $s$ with $s + w(u) = t$ becomes burned and activates all currently inactive neighbors of $u$. The process completes in round $B \ge 1$ once all vertices of $G$ are active (active vertices are not required to have finished burning), and the vertex-weighted burning number $b_w(G)$ is the minimum completion round over all legal burning schedules~\cite[Definition~2.1]{AAMR26}. When $w \equiv 1$, $b_w(G) = b(G)$; when $w \equiv q$ is constant, Abdoli Masinan, Ataiy, Mehrabiun, and Rahmani established the exact relation $b_q(G) = \lceil b_w(G) / q \rceil$~\cite[Theorem~2.6]{AAMR26}.
+
+Abdoli Masinan, Ataiy, Mehrabiun, and Rahmani proved that passing to a spanning tree never decreases $b_w$~\cite[Theorem~3.1]{AAMR26}, derived the general upper bound $b_w(G) \le \min_{0 \le k \le n - 1} (\lfloor n / (k + 1) \rfloor + k w_{\max}) < 2 \sqrt{n w_{\max}}$~\cite[Theorem~3.2]{AAMR26}, verified $b_w(G) \le \lceil \sqrt{n w_{\max}} \rceil$ for paths, cycles, and Hamiltonian graphs~\cite[Theorem~B.2 and Corollary~B.3]{AAMR26}, and combined edge subdivision with the Norin--Turcotte theorem~\cite{NT24} to prove that $b_w(G) \le (1 + o(1)) \sqrt{n w_{\max}}$ as $n \to \infty$ whenever $w_{\max} = o(n)$~\cite[Theorem~3.6]{AAMR26}. As their main structural conjecture, they proposed the following weighted generalization of the burning number conjecture.
+
+\begin{conjecture}[{Abdoli Masinan, Ataiy, Mehrabiun, and Rahmani~\cite[Conjecture~3.3]{AAMR26}}]\label{conj:main}
+Let $G$ be a connected vertex-weighted graph of order $n \ge 1$ with positive integer vertex weights $w : V(G) \to \mathbb{Z}_{> 0}$ and maximum weight $w_{\max} = \max_{v \in V(G)} w(v)$. Then
+\[
+b_w(G) \le \left\lceil \sqrt{n w_{\max}} \right\rceil.
+\]
+\end{conjecture}
+
+In addition, in~\cite[Section~5]{AAMR26}, citing the unweighted spider theorem of Bonato and Lidbetter~\cite{BL19}, Abdoli Masinan, Ataiy, Mehrabiun, and Rahmani posed as an open problem whether every vertex-weighted spider $T$ of order $n$ (defined there as a tree with exactly one vertex of degree at least $3$) satisfies $b_w(T) \le \lceil \sqrt{n w_{\max}} \rceil$.
+
+\subsection{Main results}\label{subsec:main}
+
+We resolve both open problems of~\cite{AAMR26}---refuting Conjecture~\ref{conj:main} on bounded-degree trees for every maximum weight $W \ge 5$ while proving the weighted spider bound for arbitrary positive integer weights---and determine the exact extremal bounds for the two-phase regime $b_w(G) \le 2 w_{\max}$. When $w \equiv W$ is constant, we write $b_W(G)$ for $b_w(G)$.
+
+Let $S(2, 2)$ be the $5$-vertex subdivided star consisting of a hub adjacent to two midpoints, each attached to its own pendant tip. For each integer $k \ge 1$, let $G_k$ be the graph of order $5k$ obtained from $k$ disjoint copies of $S(2, 2)$ by linking consecutive hubs along a $k$-vertex spine path. Each vertex of $G_k$ has degree at most $4$. Under uniform weight $W$, a $B$-round burning schedule with $W \le B \le 2W$ affords only $B - W$ closed radius-$1$ balls (from rounds $1, \ldots, B - W$) and $W$ radius-$0$ singletons (from rounds $B - W + 1, \ldots, B$), with zero balls of radius $2$ or more. Every closed radius-$1$ ball in $G_k$ meets the $4k$-element set of non-hub leg vertices in exactly $2$ vertices, forcing $2(B - W) + W = 2B - W \ge 4k$. Balancing $4k > 3W$ against $5k \le 4W$ (that is, $15 / 4 < n / W \le 4$) forces $b_W(G_k) \ge 2W + 1 > 2W \ge \lceil \sqrt{5k W} \rceil$.
+
+\begin{theorem}[Disproof of Conjecture~\ref{conj:main}, linear and multiplicative gaps, $q$-burning, and all weights $W \ge 5$]\label{thm:disproof}
+The $S(2, 2)$-chain trees $G_k$ satisfy the following properties.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{(Tree structure and bounded degree.)} For every integer $k \ge 1$, $G_k$ is a tree of order $5k$ with maximum degree at most $4$.
+\item \emph{(Exact infinite family and smallest chain counterexample.)} For every integer $m \ge 1$, let $n_m = 15m + 5$ and $W_m = 4m + 1$. Under constant weight $w \equiv W_m$,
+\[
+b_{W_m}(G_{3m + 1}) = 8m + 3 \qquad \text{and} \qquad \left\lceil \sqrt{n_m W_m} \right\rceil \le 8m + 2.
+\]
+For $m = 1$, the $20$-vertex tree $G_4$ of maximum degree $4$ with constant weight $w \equiv 5$ satisfies $b_5(G_4) = 11 > 10 = \lceil \sqrt{20 \cdot 5} \rceil$, disproving Conjecture~\ref{conj:main}.
+\item \emph{(Unbounded linear additive gap.)} For every integer $m \ge 1$,
+\[
+b_{W_m}(G_{3m + 1}) - \left\lceil \sqrt{n_m W_m} \right\rceil > (8 - 2\sqrt{15}) m - 1,
+\]
+where $8 - 2\sqrt{15} > 0$ (numerically $8 - 2\sqrt{15} \approx 0.25403$). In particular, for every integer $D \ge 0$ there exist a finite tree $T$ of maximum degree at most $4$ and a uniform weight function $w$ such that $b_w(T) \ge \lceil \sqrt{|V(T)| w_{\max}} \rceil + D$.
+\item \emph{(Strict asymptotic ratio and necessity of $w_{\max} = o(n)$.)} One has $4 / \sqrt{15} > 1$ (numerically $4 / \sqrt{15} \approx 1.03280$) and
+\[
+\lim_{m \to \infty} \frac{b_{W_m}(G_{3m + 1})}{\sqrt{n_m W_m}} = \frac{4}{\sqrt{15}}.
+\]
+Consequently, the hypothesis $w_{\max} = o(n)$ in the asymptotic bound $b_w(G) \le (1 + o(1)) \sqrt{n w_{\max}}$ of~\cite[Theorem~3.6]{AAMR26} cannot be omitted.
+\item \emph{(Simultaneous $q$-burning excess.)} For every integer $m \ge 1$ and $q_m = 4m + 1$, the $q_m$-burning number satisfies
+\[
+b_{q_m}(G_{3m + 1}) = 3 > 2 = \left\lceil \sqrt{n_m / q_m} \right\rceil.
+\]
+\item \emph{(All maximum weights $W \ge 5$.)} For every integer $W \ge 5$, there exists a finite tree $T_W$ of order $n \ge 20$ and maximum degree at most $4$ such that $b_W(T_W) > \lceil \sqrt{n W} \rceil$.
+\end{enumerate}
+\end{theorem}
+
+Our second main result shows that the linear condition $4n \le 10B - 5W$ imposed by $G_k$, together with the path condition $n \le 3B - 2W$, suffices to burn every connected finite vertex-weighted graph in $B$ rounds throughout the two-phase range $W \le B \le 2W$. This extends classical tree packing-covering arguments of Meir and Moon~\cite{MM75} and the $(2 / 5) n$ domination bound of McCuaig and Shepherd~\cite{MS89} (for connected graphs of minimum degree at least $2$, where $S(2, 2)$-coronas attain the $2 / 5$ extremal tree density) to an arbitrary trade-off between $B - W$ radius-$1$ balls and $W$ radius-$0$ singletons without any minimum-degree hypothesis or finite exception list. Eliminating $B = \sqrt{n W}$ from $4n = 10B - 5W$ identifies the critical aspect ratio
+\begin{equation}\label{eq:lambda-star}
+\lambda_* = \frac{15 + 5\sqrt{5}}{8} \approx 3.27254,
+\end{equation}
+the larger root of $(4 \lambda + 5)^2 = 100 \lambda$, equivalently $16 \lambda^2 - 60 \lambda + 25 = 0$.
+
+\begin{theorem}[Universal two-phase upper bound, optimality of $4 / \sqrt{15}$, and critical phase transition]\label{thm:twophase}
+Let $G$ be a connected nonempty finite simple graph of order $n$ with positive integer vertex weights $w : V(G) \to \mathbb{Z}_{> 0}$ and maximum weight $w_{\max}$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{(Exact two-phase feasible region.)} For all integers $W$ and $B$ satisfying $w_{\max} \le W \le B \le 2W$,
+\[
+n \le 3B - 2W, \qquad \text{and} \qquad 4n \le 10B - 5W,
+\]
+one has $b_w(G) \le B$.
+\item \emph{(Sharp $2 w_{\max}$-burnability threshold and sharpness of $4 / \sqrt{15}$.)} If $4n \le 15 w_{\max}$, then
+\[
+b_w(G) \le 2 w_{\max} \qquad \text{and} \qquad b_w(G) < \frac{4}{\sqrt{15}} \sqrt{n w_{\max}} + 1.
+\]
+By Theorem~\ref{thm:disproof}\textup{(2)} and~\textup{(4)}, both the ratio $15 / 4$ (as $4 n_m = 15 W_m + 5$ and $b_{W_m}(G_{3m + 1}) = 2 W_m + 1$) and the constant $4 / \sqrt{15}$ are best possible across all connected vertex-weighted graphs satisfying $4n \le 15 w_{\max}$.
+\item \emph{(Affirmative subcritical regime.)} Whenever
+\[
+n \le \frac{15 + 5\sqrt{5}}{8} w_{\max},
+\]
+Conjecture~\ref{conj:main} holds: $b_w(G) \le \lceil \sqrt{n w_{\max}} \rceil$.
+\item \emph{(Supercritical failure across $(\lambda_*, 4)$.)} For every $\lambda \in ((15 + 5\sqrt{5}) / 8, 4)$ and every $\varepsilon > 0$, there exist integers $k \ge 1$ and $W \ge 5$ such that $|5k / W - \lambda| < \varepsilon$ and $b_W(G_k) > \lceil \sqrt{5k W} \rceil$.
+\end{enumerate}
+\end{theorem}
+
+Both linear inequalities in Theorem~\ref{thm:twophase}(1) are sharp: on the path $P_n$ under constant weight $W$ with $W \le B \le 2W$, the $B - W$ radius-$1$ balls cover at most $3(B - W)$ vertices and the $W$ singletons cover at most $W$ vertices, forcing $n \le 3B - 2W$; on $G_k$ ($n = 5k$), Lemma~\ref{lem:twophase-lb} forces $(4 / 5) n \le 2B - W$, that is, $4n \le 10B - 5W$. The two facets cross at $B = (3 / 2) W$ and $n = (5 / 2) W$, so $n \le 3B - 2W$ governs $1 \le n / W \le 5 / 2$ and $4n \le 10B - 5W$ governs $5 / 2 \le n / W \le 15 / 4$.
+
+\begin{remark}[Small weights and higher-phase regimes]\label{rem:higher}
+Theorem~\ref{thm:disproof}(6) produces tree counterexamples of maximum degree at most $4$ for every $W \ge 5$, whereas for $W = 5$ Theorem~\ref{thm:twophase}(3) establishes Conjecture~\ref{conj:main} for all connected graphs of order $n \le 16$ (since $5 \lambda_* > 16.36$). Beyond the two-phase regime $4n \le 15 w_{\max}$, strict multiplicative excess persists in higher finite phases before decaying to $1$: for example, chaining $k$ copies of the $7$-vertex subdivided star $S(3, 3)$ along their hubs produces a tree $G_k^{(3)}$ of order $7k$ and maximum degree at most $4$ in which the $4k$-element set $L'$ of outer leg vertices (those at distance $2$ or $3$ from their own hub) satisfies $|B_{G_k^{(3)}}(v, 2) \cap L'| \le 2$ and $|B_{G_k^{(3)}}(v, 1) \cap L'| \le 2$ for every vertex $v$ (a hub reaches only its own two distance-$2$ leg vertices within radius $2$, and any non-hub vertex reaches only the two outer vertices of its own leg). Under uniform weight $W$, a $3W$-round schedule therefore covers at most $2W + 2W + W = 5W$ vertices of $L'$; setting $k = 5m + 2$ and $W = 4m + 1$ ($m \ge 5$) gives $|L'| = 20m + 8 > 20m + 5 = 5W$ and $(3W)^2 - 7k W = (4 m^2 - 19m - 5) W \ge 0$, so $b_W(G_k^{(3)}) \ge 3W + 1 > 3W \ge \lceil \sqrt{7k W} \rceil$ at aspect ratios $n / W \to 35 / 4$ with limiting ratio $3 / \sqrt{35 / 4} = 6 / \sqrt{35} \approx 1.01419 > 1$. As the number of phases $q = \lfloor b_w / w_{\max} \rfloor$ grows (equivalently $n / w_{\max} \to \infty$), these finite-phase ratios approach $1$ in agreement with~\cite[Theorem~3.6]{AAMR26}.
+\end{remark}
+
+Our third main result solves the weighted spider problem of~\cite[Section~5]{AAMR26} affirmatively by proving the sharp path-capacity bound for arbitrary nonuniform weights. Call a finite tree $T$ a \emph{generalized spider} if $|\{v \in V(T) : \deg_T(v) \ge 3\}| \le 1$, and a \emph{spider} if $|\{v \in V(T) : \deg_T(v) \ge 3\}| = 1$. For integers $W \ge 1$ and $B \ge 0$, define the uniform-weight path-covering capacity (cf.~\cite[equation~(8)]{AAMR26})
+\begin{equation}\label{eq:cap}
+\capf_W(B) = \sum_{r = 0}^{B - 1} \left(2 \left\lfloor \frac{r}{W} \right\rfloor + 1\right).
+\end{equation}
+Writing $B = q W + s$ with $q \ge 0$ and $0 \le s \le W$, one has $\capf_W(q W + s) = W q^2 + s(2q + 1)$ (Lemma~\ref{lem:cap}).
+
+\begin{theorem}[Sharp path-capacity bound and affirmative solution for vertex-weighted spiders]\label{thm:spider}
+Let $T$ be a generalized spider of order $n \ge 1$, and let $w : V(T) \to \mathbb{Z}_{> 0}$ be any vertex-weight function with maximum weight $w_{\max}$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{(Sharp path-capacity bound.)} For all integers $W \ge 1$ and $B \ge 1$ such that $w_{\max} \le W$ and $n \le \capf_W(B)$, one has $b_w(T) \le B$.
+\item \emph{(Square-root bound for generalized spiders.)} One has $b_w(T) \le \lceil \sqrt{n w_{\max}} \rceil$.
+\item \emph{(Strict spiders.)} Every vertex-weighted spider $T$ of order $n$ (a tree with exactly one vertex of degree at least $3$) satisfies $b_w(T) \le \lceil \sqrt{n w_{\max}} \rceil$.
+\end{enumerate}
+\end{theorem}
+
+Because~\cite[Section~5]{AAMR26} defines a spider strictly as a tree with \emph{exactly} one vertex of degree at least $3$, establishing Theorem~\ref{thm:spider} for all trees with \emph{at most} one vertex of degree at least $3$ resolves the Section~5 problem directly and simultaneously recovers the path bound of~\cite[Theorem~B.2]{AAMR26} and the unweighted spider theorem of Bonato and Lidbetter~\cite{BL19} at $w \equiv 1$ (where $\capf_1(B) = B^2$). Moreover, Theorem~\ref{thm:spider}(1) is tight for every pair $(W, B)$ since $b_W(P_{\capf_W(B) + 1}) = B + 1$. Even after dominating $w$ by the constant weight $W$, the graph radii $\lfloor (B - 1 - i) / W \rfloor$ ($0 \le i < B$) repeat each level $0, 1, \ldots, q - 1$ with multiplicity $W$ and level $q$ with multiplicity $s$ rather than being pairwise distinct as in~\cite{BL19,TT20}; overcoming this repetition after placing a radius-$q$ ball at the hub relies on a tail-packing lemma that explicitly controls an even-$q$ overflow of length-$q$ leg remainders (when $q \ge 4$ is even and more than $(s - 1) + (q / 2) W$ legs have length $2q$) together with the unique unweighted shifted-hub configuration ($W = 1$, $s = 1$, and $q$ legs of length $q + 2$).
+
+Theorems~\ref{thm:disproof} and~\ref{thm:spider} isolate a clear structural divide among vertex-weighted trees: concentrating arbitrarily high degree at a single branch vertex never raises $b_w(T)$ above the path envelope $\capf_{w_{\max}}$ or $\lceil \sqrt{n w_{\max}} \rceil$, whereas distributing branch vertices of degree at most $4$ along a spine decorated with length-$2$ legs violates $\lceil \sqrt{n w_{\max}} \rceil$ for every $w_{\max} \ge 5$.
+
+\subsection{Organization}\label{subsec:org}
+
+Section~\ref{sec:prelim} proves the equivalence between legal round-by-round schedules and directed weighted out-ball covers, weight and spanning-subgraph monotonicity, and the exact $q$-burning identity. Section~\ref{sec:disproof} constructs $G_k$, its leaf-pruned subtrees $G_{k, d}$, and the end-augmented tree $G_6^+$, proving Theorem~\ref{thm:disproof}. Section~\ref{sec:twophase} proves the atomic star-subdivision partition of finite trees, the sorted two-deficit partial-domination bound, and Theorem~\ref{thm:twophase}. Section~\ref{sec:spider} proves the repeated-radius abstract spider covering theorem and Theorem~\ref{thm:spider}. Section~\ref{sec:lean} summarizes the Lean~4 formalization.
+
+\section{Preliminaries: Schedules, Weighted Out-Balls, and \texorpdfstring{$q$}{q}-Burning}\label{sec:prelim}
+
+All graphs $G = (V, E)$ considered below are finite, nonempty, simple, and undirected. For $u \in V$ and $r \in \mathbb{Z}_{\ge 0}$, let $B_G(u, r)$ denote the set of vertices $v \in V$ reachable from $u$ by a walk in $G$ of length at most $r$, and write $N_G(u) = \{v \in V : uv \in E\}$ and $N_G[u] = B_G(u, 1) = \{u\} \cup N_G(u)$. For any weight function $w : V \to \mathbb{Z}_{> 0}$, set $w_{\max} = \max_{v \in V} w(v) \ge 1$. For integers $a, b, M \ge 0$, we repeatedly use the equivalence $\lceil \sqrt{a b} \rceil \le M \iff \sqrt{a b} \le M \iff a b \le M^2$.
+
+\subsection{Burning schedules and directed weighted out-ball covers}\label{subsec:balls}
+
+Following~\cite[Definition~2.1]{AAMR26}, a \emph{source schedule} is a map $\sigma : \mathbb{Z}_{\ge 1} \to V \cup \{\bot\}$. Its \emph{first-activation state} $\alpha_t : V \to \mathbb{Z}_{\ge 1} \cup \{\bot\}$ is defined recursively by $\alpha_0(v) = \bot$ for all $v \in V$ and, for $t \ge 0$ and $v \in V$,
+\[
+\alpha_{t + 1}(v) = \begin{cases}
+\alpha_t(v) & \text{if } \alpha_t(v) \ne \bot, \\
+t + 1 & \text{if } \alpha_t(v) = \bot \text{ and } \bigl(\sigma(t + 1) = v \text{ or } \exists u \in N_G(v),\ \alpha_t(u) + w(u) = t + 1\bigr), \\
+\bot & \text{otherwise.}
+\end{cases}
+\]
+The schedule $\sigma$ is \emph{legal} if $\sigma(t + 1) = v \in V$ implies $\alpha_t(v) = \bot$ for every $t \ge 0$. The process \emph{completes in $B$ rounds} if $B \ge 1$ and there exists a legal schedule $\sigma$ such that $\alpha_B(v) \ne \bot$ for all $v \in V$, and the \emph{vertex-weighted burning number} is
+\[
+b_w(G) = \min \{B \in \mathbb{Z}_{\ge 1} : (G, w) \text{ completes in } B \text{ rounds}\}.
+\]
+
+By induction on $t$, $\alpha_t$ is persistent and records exact ignition times: if $\alpha_t(v) = s \in \mathbb{Z}_{\ge 1}$, then $1 \le s \le t$, $\alpha_{t'}(v) = s$ for all $t' \ge t$, and writing $s = r + 1$ ($0 \le r < t$) one has $\alpha_r(v) = \bot$ and either $\sigma(r + 1) = v$ or there exist $u \in N_G(v)$ and $a \in \mathbb{Z}_{\ge 1}$ with $\alpha_r(u) = a$ and $a + w(u) = r + 1$. Moreover, if $uv \in E$ and $\alpha_t(u) = s$, then $\alpha_{\max(t, s + w(u))}(v) = s'$ for some $s' \le s + w(u)$: setting $r_0 = s + w(u) - 1 \ge s$ (as $w(u) \ge 1$), persistence gives $\alpha_{r_0}(u) = s$ (directly if $r_0 \ge t$, and if $r_0 < t$ because $\alpha_{r_0}(u) = \bot$ would force $\alpha_t(u) \ge r_0 + 1 > s$ while $\alpha_{r_0}(u) = a \ne s$ would force $\alpha_t(u) = a$), so at round $r_0 + 1 = s + w(u)$ either $v$ was already active at some $s' \le r_0 < s + w(u)$ or $u$ transmits to $v$ giving $s' = s + w(u)$, and persistence propagates $\alpha_{s + w(u)}(v) = s'$ to $\max(t, s + w(u))$.
+
+Following~\cite[Definitions~2.2 and~2.4]{AAMR26}, the \emph{directed initial weight} of a walk $P = (u_0, u_1, \ldots, u_\ell)$ in $G$ ($\ell \ge 0$) is
+\[
+\iw_w(P) = \sum_{j = 0}^{\ell - 1} w(u_j),
+\]
+with $\iw_w((u_0)) = 0$, which is additive under concatenation: $\iw_w(P \cdot Q) = \iw_w(P) + \iw_w(Q)$. Shortcutting any repeated vertex on $P$ removes a nonempty subwalk of nonnegative initial weight and yields a simple path $P'$ from $u_0$ to $u_\ell$ with $\iw_w(P') \le \iw_w(P)$. For $u \in V$ and $k \in \mathbb{Z}_{\ge 0}$, the \emph{directed weighted $k$-neighborhood} is
+\[
+N_w(u, k) = \{v \in V : \exists \text{ simple path } P \text{ from } u \text{ to } v \text{ with } \iw_w(P) \le k\},
+\]
+which by shortcutting equals $\{v \in V : \exists \text{ walk } P \text{ from } u \text{ to } v \text{ with } \iw_w(P) \le k\}$.
+
+\begin{lemma}[{Weighted out-ball cover characterization; cf.~\cite[Lemma~2.5]{AAMR26}}]\label{lem:cover}
+Let $G = (V, E)$ be a nonempty finite simple graph with positive integer weights $w : V \to \mathbb{Z}_{> 0}$, and let $B \ge 1$. The following statements are equivalent:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $(G, w)$ completes in $B$ rounds;
+\item $b_w(G) \le B$;
+\item there exist vertices $x_0, x_1, \ldots, x_{B - 1} \in V$ such that $V = \bigcup_{i = 0}^{B - 1} N_w(x_i, B - 1 - i)$.
+\end{enumerate}
+In particular, $1 \le b_w(G) \le |V|$.
+\end{lemma}
+
+\begin{proof}
+We first prove $(1) \iff (3)$, which holds without finiteness. Assume~(1), with legal schedule $\sigma$ and states $\alpha_t$. Fix a vertex $d \in V$ and set $x_i = u$ if $\sigma(i + 1) = u \in V$ and $x_i = d$ if $\sigma(i + 1) = \bot$, for $0 \le i < B$. By strong induction on $s \in \{1, \ldots, B\}$, whenever $\alpha_t(u) = s$ there exist $i \in \{0, \ldots, B - 1\}$ and a walk $P$ from $x_i$ to $u$ with $i + 1 + \iw_w(P) \le s$: writing $s = r + 1$, if $\sigma(r + 1) = u$ then $x_r = u$ and the trivial walk at $u$ satisfies $r + 1 + 0 = s$; otherwise there exist $u' \in N_G(u)$ and $a \ge 1$ with $\alpha_r(u') = a$ and $a + w(u') = r + 1$, so $a < s$ (as $w(u') \ge 1$), the induction hypothesis gives $i$ and a walk $P'$ from $x_i$ to $u'$ with $i + 1 + \iw_w(P') \le a$, and appending $u' u$ yields $i + 1 + \iw_w(P') + w(u') \le a + w(u') = s$. Applying this to $\alpha_B(v) = s \le B$ for each $v \in V$ gives $\iw_w(P) \le B - 1 - i$, so $v \in N_w(x_i, B - 1 - i)$.
+
+Conversely, assume~(3). Extend $x$ to $f : \mathbb{Z}_{\ge 0} \to V$ by setting $f(t) = x_t$ for $0 \le t < B$ and $f(t) = d$ for $t \ge B$, and define a greedy schedule $\sigma$ alongside its states $\alpha_t$ by setting $\sigma(t + 1) = f(t)$ if $\alpha_t(f(t)) = \bot$ and $\sigma(t + 1) = \bot$ otherwise. Then $\sigma$ is legal by construction, and for every $t \ge 0$ one has $\alpha_{t + 1}(f(t)) = s_t$ for some $s_t \le t + 1$. Iterating single-edge propagation along any walk $P$ from $u$ to $v$ shows by induction on length that $\alpha_t(u) = s$ implies $\alpha_{\max(t, s + \iw_w(P))}(v) = s'$ for some $s' \le s + \iw_w(P)$. For each $v \in V$, choose $0 \le i < B$ and a walk $P$ from $x_i = f(i)$ to $v$ with $\iw_w(P) \le B - 1 - i$; since $\alpha_{i + 1}(x_i) = s_i \le i + 1$, one has $\max(i + 1, s_i + \iw_w(P)) \le B$, so persistence yields $\alpha_B(v) \ne \bot$, establishing~(1).
+
+Enumerating $V = \{x_0, \ldots, x_{|V| - 1}\}$ shows via trivial walks that~(3), and hence~(1), holds for $B = |V| \ge 1$; thus $1 \le b_w(G) \le |V|$. Since~(3) is monotone in $B$ (pad with $d$ and observe $B_1 - 1 - i \le B_2 - 1 - i$ for $B_1 \le B_2$), we also have $(1) \iff (2)$.
+\end{proof}
+
+\begin{corollary}[Uniform weights, monotonicity, and isomorphism invariance]\label{cor:mono}
+Let $G = (V, E)$ be a nonempty finite simple graph.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For constant weight $w \equiv W \ge 1$ and $B \ge 1$, $b_W(G) \le B$ if and only if there exist $x_0, \ldots, x_{B - 1} \in V$ such that $V = \bigcup_{i = 0}^{B - 1} B_G(x_i, \lfloor (B - 1 - i) / W \rfloor)$.
+\item If $H = (V, E')$ is a spanning subgraph of $G$ ($E' \subseteq E$) and $0 < w_1(v) \le w_2(v)$ for all $v \in V$, then $b_{w_1}(G) \le b_{w_2}(H)$. In particular, if $G$ is connected, $T$ is a spanning tree of $G$, and $w_{\max} \le W$, then $b_w(G) \le b_W(T)$.
+\item If $\varphi : H \to G$ is a graph isomorphism and $w : V(G) \to \mathbb{Z}_{> 0}$, then $b_{w \circ \varphi}(H) = b_w(G)$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+For $w \equiv W$, every walk $P$ of length $\ell$ has $\iw_w(P) = W \ell$, and $W \ell \le k \iff \ell \le \lfloor k / W \rfloor$, so $N_w(u, k) = B_G(u, \lfloor k / W \rfloor)$, giving~(1). Under~(2), every walk $P$ in $H$ is a walk in $G$ with $\iw_{w_1}(P) \le \iw_{w_2}(P)$, so $N_{w_2}^H(u, k) \subseteq N_{w_1}^G(u, k)$, and any connected spanning subgraph of $G$ of minimum edge count is a spanning tree (removing an edge from any cycle preserves connectivity while lowering the edge count). Statement~(3) holds because $\varphi$ and $\varphi^{-1}$ transport walks and preserve initial weights.
+\end{proof}
+
+\subsection{Exact bridge to \texorpdfstring{$q$}{q}-burning}\label{subsec:qburn}
+
+For an integer $q \ge 1$, a \emph{$q$-burning schedule} on $G = (V, E)$ is a sequence of source sets $S_1, S_2, \ldots \subseteq V$~\cite{MRPR22}. Its first-activation states $\beta_t : V \to \mathbb{Z}_{\ge 1} \cup \{\bot\}$ satisfy $\beta_0(v) = \bot$ and, for $t \ge 0$, $\beta_{t + 1}(v) = \beta_t(v)$ if $\beta_t(v) \ne \bot$, $\beta_{t + 1}(v) = t + 1$ if $\beta_t(v) = \bot$ and either $v \in S_{t + 1}$ or some $u \in N_G(v)$ satisfies $\beta_t(u) = t$, and $\beta_{t + 1}(v) = \bot$ otherwise. The schedule is \emph{legal} if $|S_{t + 1}| \le q$ and every $v \in S_{t + 1}$ satisfies $\beta_t(v) = \bot$ for all $t \ge 0$. The \emph{$q$-burning number} $b_q(G)$ is the least $T \ge 1$ for which some legal $q$-burning schedule yields $\beta_T(v) \ne \bot$ for all $v \in V$.
+
+\begin{proposition}[{Uniform weights and $q$-burning; cf.~\cite[Theorem~2.6]{AAMR26}}]\label{prop:qburn}
+For every nonempty finite simple graph $G = (V, E)$ and every integer $q \ge 1$,
+\[
+b_q(G) = \left\lceil \frac{b_q^{\mathrm{wt}}(G)}{q} \right\rceil = \left\lfloor \frac{b_q^{\mathrm{wt}}(G) + q - 1}{q} \right\rfloor,
+\]
+where $b_q^{\mathrm{wt}}(G)$ denotes $b_w(G)$ for the constant weight $w \equiv q$.
+\end{proposition}
+
+\begin{proof}
+We show that for every integer $T \ge 1$, $G$ admits a legal $T$-round $q$-burning schedule if and only if $b_q^{\mathrm{wt}}(G) \le q T$.
+
+Suppose a legal $q$-burning schedule $(S_t)_{t \ge 1}$ activates all of $V$ by round $T$. Fix $d \in V$; for each $0 \le r < T$, enumerate $S_{r + 1}$ (of size at most $q$) and pad with $d$ to obtain $g(r, 0), \ldots, g(r, q - 1) \in V$ with $S_{r + 1} \subseteq \{g(r, j) : 0 \le j < q\}$. Define $x_i = g(\lfloor i / q \rfloor, i \bmod q)$ for $0 \le i < q T$. By strong induction on $s \in \{1, \ldots, T\}$, if $\beta_t(u) = s = r + 1$, then either $u \in S_{r + 1}$ (so $u = g(r, j)$ for some $j$, reached in length $0 \le s - 1 - r$) or some $u' \in N_G(u)$ has $\beta_r(u') = r$ (so $r \ge 1$, the induction hypothesis gives $(r_0, j)$ and a walk from $g(r_0, j)$ to $u'$ of length at most $r - 1 - r_0$, and appending $u' u$ gives length at most $s - 1 - r_0$). Applying this to $\beta_T(v) = s \le T$ yields $(r, j)$ and a walk from $g(r, j)$ to $v$ of length at most $T - 1 - r$. Setting $i = r q + j < q T$, we have $x_i = g(r, j)$ and $(T - 1 - r) q = q T - (r + 1) q \le q T - 1 - i$ (as $j \le q - 1$), so $T - 1 - r \le \lfloor (q T - 1 - i) / q \rfloor$, and Corollary~\ref{cor:mono}(1) gives $b_q^{\mathrm{wt}}(G) \le q T$.
+
+Conversely, if $b_q^{\mathrm{wt}}(G) \le q T$, choose $x_0, \ldots, x_{q T - 1} \in V$ by Corollary~\ref{cor:mono}(1). Set $F_r = \{x_{r q + j} : 0 \le j < q\}$ for $0 \le r < T$ (so $|F_r| \le q$) and $F_r = \emptyset$ for $r \ge T$, and define recursively $S_{t + 1} = \{v \in F_t : \beta_t(v) = \bot\}$. This schedule is legal, every $v \in F_t$ satisfies $\beta_{t + 1}(v) = s \le t + 1$, and induction on walk length shows that a walk of length $\ell$ from $u$ with $\beta_t(u) = s$ to $v$ yields $\beta_{\max(t, s + \ell)}(v) = s' \le s + \ell$. For any $v \in V$, pick $0 \le i < q T$ with $v \in B_G(x_i, \lfloor (q T - 1 - i) / q \rfloor)$ and write $i = r q + j$ ($0 \le r < T$, $0 \le j < q$); then $x_i \in F_r$ has $\beta_{r + 1}(x_i) = s \le r + 1$ and $\lfloor (q T - 1 - i) / q \rfloor = T - 1 - r$, whence $s + (T - 1 - r) \le T$ and $\beta_T(v) \ne \bot$.
+
+Finally, $T_0 = \lfloor (b_q^{\mathrm{wt}}(G) + q - 1) / q \rfloor \ge 1$ satisfies $b_q^{\mathrm{wt}}(G) \le q T_0$, giving $b_q(G) \le T_0$; and a $b_q(G)$-round schedule yields $b_q^{\mathrm{wt}}(G) \le q\, b_q(G)$, giving $T_0 \le b_q(G)$.
+\end{proof}
+
+\section{Subdivided-Star Chain Trees and Disproof of Conjecture~\ref{conj:main}}\label{sec:disproof}
+
+\subsection{The family \texorpdfstring{$G_k$}{Gk} and the two-phase lower bound}\label{subsec:chain}
+
+For each integer $k \ge 1$, define the simple graph $G_k$ on $V(G_k) = \{0, 1, \ldots, k - 1\} \times \{0, 1, 2, 3, 4\}$ by declaring distinct vertices $u = (i, r)$ and $v = (i', r')$ adjacent if and only if, up to swapping $u$ and $v$, either:
+\begin{itemize}[leftmargin=2em]
+\item \emph{(spine edge)} $r = r' = 0$ and $i' = i + 1$; or
+\item \emph{(block edge)} $i = i'$ and $(r, r') \in \{(0, 1), (0, 3), (1, 2), (3, 4)\}$.
+\end{itemize}
+In block $i$, $(i, 0)$ is the \emph{hub}, $(i, 1)$ and $(i, 3)$ are the \emph{midpoints}, and $(i, 2)$ and $(i, 4)$ are the \emph{tips}. Partition $V(G_k) = H_k \sqcup L_k$ into the $k$ hubs $H_k = \{(i, 0) : 0 \le i < k\}$ and the $4k$ non-hub leg vertices $L_k = \{(i, r) : 0 \le i < k,\ r \in \{1, 2, 3, 4\}\}$.
+
+\begin{lemma}[Structure of $G_k$]\label{lem:chain}
+For every integer $k \ge 1$, $G_k$ is a tree of order $5k$ with maximum degree at most $4$, and every vertex $v \in V(G_k)$ satisfies $|N_{G_k}[v] \cap L_k| = 2$.
+\end{lemma}
+
+\begin{proof}
+Clearly $|V(G_k)| = 5k$. Every vertex $(i, r)$ joins to $(i, 0)$ in at most $2$ block edges and $(i, 0)$ joins to $(0, 0)$ in $i$ spine edges, so $G_k$ is connected. To prove acyclicity, define $\delta(i, 0) = i$, $\delta(i, 1) = \delta(i, 3) = i + 1$, and $\delta(i, 2) = \delta(i, 4) = i + 2$. Every vertex $u \ne (0, 0)$ has a unique neighbor $v$ with $\delta(v) \le \delta(u)$: $(i - 1, 0)$ for $(i, 0)$ with $i \ge 1$, $(i, 0)$ for $(i, 1)$ or $(i, 3)$, $(i, 1)$ for $(i, 2)$, and $(i, 3)$ for $(i, 4)$. On any cycle $C$ in $G_k$ (of length at least $3$ with no repeated edges), a vertex $u$ maximizing $\delta(u)$ satisfies $\delta(u) \ge 1$ (since $(0, 0)$ is the unique vertex with $\delta = 0$) and has two distinct neighbors along $C$ of depth at most $\delta(u)$, a contradiction. Hence $G_k$ is a tree.
+
+For degrees, $N_{G_k}((i, 0)) \subseteq \{(i, 1), (i, 3)\} \cup \{(i - 1, 0) : i \ge 1\} \cup \{(i + 1, 0) : i + 1 < k\}$ has size at most $4$, $(i, 1)$ and $(i, 3)$ have degree $2$, and $(i, 2)$ and $(i, 4)$ have degree $1$. Finally, $N_{G_k}[(i, r)] \cap L_k$ equals $\{(i, 1), (i, 3)\}$ for $r = 0$, $\{(i, 1), (i, 2)\}$ for $r \in \{1, 2\}$, and $\{(i, 3), (i, 4)\}$ for $r \in \{3, 4\}$, each of size $2$.
+\end{proof}
+
+\begin{lemma}[Two-phase lower bound with an optional augmented hub]\label{lem:twophase-lb}
+Let $G = (V, E)$ be a nonempty finite simple graph partitioned into $V = H \sqcup L$, let $\eta \in \{0, 1\}$, and when $\eta = 1$ fix a vertex $v_0 \in V$. Suppose that for every $v \in V$,
+\[
+|N_G[v] \cap L| \le \begin{cases}
+3 & \text{if } \eta = 1 \text{ and } v = v_0, \\
+2 & \text{otherwise.}
+\end{cases}
+\]
+If integers $W \ge 1$ and $B$ satisfy $W \le B \le 2W$ and $|H| + 2(B - W) + \eta + W < |V|$ (equivalently $2B - W + \eta < |L|$), then $b_W(G) \ge B + 1$.
+\end{lemma}
+
+\begin{proof}
+Suppose $b_W(G) \le B$. Since $B \ge W \ge 1$, Corollary~\ref{cor:mono}(1) yields $x_0, \ldots, x_{B - 1} \in V$ such that $V = \bigcup_{i = 0}^{B - 1} B_G(x_i, \lfloor (B - 1 - i) / W \rfloor)$. Split $\{0, \ldots, B - 1\}$ into $I_1 = \{0, \ldots, B - W - 1\}$ and $I_2 = \{B - W, \ldots, B - 1\}$, and set $S_1 = \{x_i : i \in I_1\}$ and $S_2 = \{x_i : i \in I_2\}$, so $|S_1| \le B - W$ and $|S_2| \le W$. For $i \in I_1$, $B - 1 - i \le 2W - 1$ gives $\lfloor (B - 1 - i) / W \rfloor \le 1$; for $i \in I_2$, $B - 1 - i < W$ gives $\lfloor (B - 1 - i) / W \rfloor = 0$ and $B_G(x_i, 0) = \{x_i\}$. Hence $V \subseteq H \cup N_1 \cup S_2$, where $N_1 = \bigcup_{v \in S_1} (N_G[v] \cap L)$ satisfies
+\[
+|N_1| \le \sum_{v \in S_1} |N_G[v] \cap L| \le \sum_{v \in S_1} \bigl(2 + \eta\, \mathbf{1}_{v = v_0}\bigr) \le 2 |S_1| + \eta,
+\]
+because $v_0$ appears in the set $S_1$ at most once. Thus $|V| \le |H| + |N_1| + |S_2| \le |H| + 2(B - W) + \eta + W < |V|$, a contradiction.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:disproof}(1)--(5)}\label{subsec:proof-1-5}
+
+\begin{proposition}[Exact burning number of $G_{3m + 1}$]\label{prop:chain-exact}
+For every integer $m \ge 1$, let $k = 3m + 1$, $n_m = 5k = 15m + 5$, and $W_m = 4m + 1$. Then
+\[
+b_{W_m}(G_{3m + 1}) = 8m + 3 \qquad \text{and} \qquad \left\lceil \sqrt{n_m W_m} \right\rceil \le 8m + 2.
+\]
+When $m = 1$, $b_5(G_4) = 11$ and $\lceil \sqrt{20 \cdot 5} \rceil = 10$.
+\end{proposition}
+
+\begin{proof}
+Taking $B = 2 W_m = 8m + 2$ gives $W_m \le B \le 2 W_m$ and
+\[
+|H_k| + 2(B - W_m) + 0 + W_m = k + 3 W_m = (3m + 1) + 3(4m + 1) = 15m + 4 < 15m + 5 = |V(G_k)|,
+\]
+so Lemmas~\ref{lem:chain} and~\ref{lem:twophase-lb} (with $\eta = 0$) imply $b_{W_m}(G_k) \ge 8m + 3$.
+
+For the matching upper bound, set $B' = 8m + 3 = 2 W_m + 1$. The radii $r_t = \lfloor (8m + 2 - t) / (4m + 1) \rfloor$ ($0 \le t \le 8m + 2$) satisfy $r_0 = 2$, $r_t = 1$ for $1 \le t \le 4m + 1$, and $r_t = 0$ for $4m + 2 \le t \le 8m + 2$. Define centers $x_0, \ldots, x_{8m + 2} \in V(G_k)$ by:
+\begin{itemize}[leftmargin=2em]
+\item $x_0 = (0, 0)$ (radius $2$);
+\item $x_t = (t, 1)$ for $1 \le t \le 3m$ ($3m$ centers of radius $1$);
+\item $x_t = (t - 3m, 3)$ for $3m + 1 \le t \le 4m + 1$ ($m + 1$ centers of radius $1$ on blocks $1, \ldots, m + 1$);
+\item $x_t = (t - 3m, 3)$ for $4m + 2 \le t \le 6m$ ($2m - 1$ singletons on blocks $m + 2, \ldots, 3m$);
+\item $x_t = (t - (5m - 1), 4)$ for $6m + 1 \le t \le 8m - 1$ ($2m - 1$ singletons on blocks $m + 2, \ldots, 3m$);
+\item $x_t = (0, 0)$ for $8m \le t \le 8m + 2$ ($3$ spare singletons).
+\end{itemize}
+Every $(0, r)$ lies within distance $2$ of $x_0 = (0, 0)$ (via $(0, 1)$ and $(0, 3)$). For $1 \le i \le 3m$: if $r \in \{0, 1, 2\}$, then $x_i = (i, 1)$ has radius $1$ and covers $(i, r)$; if $r \in \{3, 4\}$ and $i \le m + 1$, then $t = 3m + i \in [3m + 1, 4m + 1]$ has $x_t = (i, 3)$ with radius $1$, covering $(i, 3)$ and $(i, 4)$; if $r = 3$ and $m + 2 \le i \le 3m$, then $t = 3m + i \in [4m + 2, 6m]$ has $x_t = (i, 3)$; and if $r = 4$ and $m + 2 \le i \le 3m$, then $t = 5m - 1 + i \in [6m + 1, 8m - 1]$ has $x_t = (i, 4)$. Corollary~\ref{cor:mono}(1) gives $b_{W_m}(G_k) \le 8m + 3$, so $b_{W_m}(G_k) = 8m + 3$.
+
+Finally,
+\[
+(8m + 2)^2 - n_m W_m = (64 m^2 + 32 m + 4) - (60 m^2 + 35 m + 5) = 4 m^2 - 3 m - 1 = (m - 1)(4m + 1) \ge 0
+\]
+for all $m \ge 1$, so $\lceil \sqrt{n_m W_m} \rceil \le 8m + 2$. At $m = 1$, $n_1 W_1 = 20 \cdot 5 = 100 = 10^2$, yielding $\lceil \sqrt{20 \cdot 5} \rceil = 10$ and $b_5(G_4) = 11$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:disproof}\textup{(1)--(5)}]
+Part~(1) is Lemma~\ref{lem:chain}, and part~(2) is Proposition~\ref{prop:chain-exact} together with Corollary~\ref{cor:mono}(3), which transports $G_4$ to $\{0, \ldots, 19\}$ and refutes Conjecture~\ref{conj:main}.
+
+For part~(3), let $m \ge 1$. Since $(12\sqrt{15})^2 = 2160 > 1225 = 35^2$ and $9 > 5$, we have $n_m W_m = 60 m^2 + 35 m + 5 < 60 m^2 + 12\sqrt{15}\, m + 9 = (2\sqrt{15}\, m + 3)^2$, so $\sqrt{n_m W_m} < 2\sqrt{15}\, m + 3$ and $\lceil \sqrt{n_m W_m} \rceil < 2\sqrt{15}\, m + 4$. Subtracting from $b_{W_m}(G_{3m + 1}) = 8m + 3$ yields
+\[
+b_{W_m}(G_{3m + 1}) - \left\lceil \sqrt{n_m W_m} \right\rceil > (8 - 2\sqrt{15}) m - 1.
+\]
+As $(2\sqrt{15})^2 = 60 < 64 = 8^2$, the slope $\delta = 8 - 2\sqrt{15}$ is positive; for any integer $D \ge 0$, taking $m = \max(1, \lceil (D + 1) / \delta \rceil + 1)$ gives $\delta m - 1 > D$ and $b_{W_m}(G_{3m + 1}) \ge \lceil \sqrt{n_m W_m} \rceil + D$.
+
+For part~(4), $4 / \sqrt{15} > 1$ as $16 > 15$, and for every $m \ge 1$,
+\[
+\frac{b_{W_m}(G_{3m + 1})}{\sqrt{n_m W_m}} = \frac{8 + 3 m^{-1}}{\sqrt{(15 + 5 m^{-1})(4 + m^{-1})}} \longrightarrow \frac{8}{\sqrt{60}} = \frac{4}{\sqrt{15}} \qquad (m \to \infty).
+\]
+
+For part~(5), let $m \ge 1$ and $q_m = 4m + 1$. By Propositions~\ref{prop:qburn} and~\ref{prop:chain-exact},
+\[
+b_{q_m}(G_{3m + 1}) = \left\lfloor \frac{(8m + 3) + (4m + 1) - 1}{4m + 1} \right\rfloor = \left\lfloor \frac{12m + 3}{4m + 1} \right\rfloor = 3,
+\]
+whereas $4m + 1 < 15m + 5 \le 16m + 4$ gives $1 < \sqrt{n_m / q_m} \le 2$ and $\lceil \sqrt{n_m / q_m} \rceil = 2$.
+\end{proof}
+
+\subsection{Counterexamples for every maximum weight \texorpdfstring{$W \ge 5$}{W >= 5}}\label{subsec:allW}
+
+To cover every integer $W \ge 5$ while maintaining maximum degree at most $4$, we use two modifications of $G_k$.
+
+First, for $k \ge 1$ and $d \in \{0, 1, 2\}$, let $G_{k, d}$ be the induced subgraph of $G_k$ on the set $V_{k, d} \subseteq V(G_k)$ obtained by removing no vertices if $d = 0$, the single tip $(k - 1, 4)$ if $d = 1$, and the two tips $(k - 1, 2)$ and $(k - 1, 4)$ if $d = 2$. Then $|V_{k, d}| = 5k - d$. Since all hubs and midpoints remain in $V_{k, d}$, $G_{k, d}$ stays connected; as an induced subgraph of $G_k$, it is acyclic (hence a tree) with $\deg_{G_{k, d}}(v) \le \deg_{G_k}(v) \le 4$ and $|N_{G_{k, d}}[v] \cap (L_k \cap V_{k, d})| \le |N_{G_k}[v] \cap L_k| = 2$ for every $v \in V_{k, d}$, while $|H_k \cap V_{k, d}| = k$. By Lemma~\ref{lem:twophase-lb} ($\eta = 0$), whenever $W \le B \le 2W$, $(5k - d) W \le B^2$, and $2B + d < 4k + W$, one has
+\[
+b_W(G_{k, d}) \ge B + 1 > B \ge \left\lceil \sqrt{(5k - d) W} \right\rceil.
+\]
+
+Second, for $W = 8$, define $G_6^+$ on $V(G_6^+) = V(G_6) \sqcup \{y_0, y_1\}$ (of order $32$) by keeping all edges of $G_6$ and adding edges from $(0, 0)$ to $y_0$ and from $y_0$ to $y_1$. Connectedness is immediate, and extending $\delta$ from the proof of Lemma~\ref{lem:chain} by $\delta(y_0) = 1$ and $\delta(y_1) = 2$ preserves unique nonincreasing-depth neighbors for every vertex other than $(0, 0)$, so $G_6^+$ is a tree. The vertex $(0, 0)$ has neighbors $(0, 1), (0, 3), (1, 0), y_0$ (degree $4$), $\deg_{G_6^+}(y_0) = 2$, $\deg_{G_6^+}(y_1) = 1$, and all other vertices retain their degrees from $G_6$, so $G_6^+$ has maximum degree $4$. Writing $V(G_6^+) = H_6 \sqcup L_6^+$ with $|H_6| = 6$ and $L_6^+ = L_6 \cup \{y_0, y_1\}$, we have $|N_{G_6^+}[(0, 0)] \cap L_6^+| = |\{(0, 1), (0, 3), y_0\}| = 3$ and $|N_{G_6^+}[v] \cap L_6^+| = 2$ for every $v \ne (0, 0)$. Lemma~\ref{lem:twophase-lb} with $\eta = 1$, $v_0 = (0, 0)$, $W = 8$, and $B = 16$ checks $6 + 2(16 - 8) + 1 + 8 = 31 < 32$, giving $b_8(G_6^+) \ge 17 > 16 = \lceil \sqrt{32 \cdot 8} \rceil$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:disproof}\textup{(6)}]
+Let $W \ge 5$ be an integer. For $W \in \{6, 7, 8, 11, 12, 16\}$, select $T_W$ as follows:
+\begin{itemize}[leftmargin=2em]
+\item $W = 6$: $T_6 = G_{5, 1}$ ($n = 24$, $B = 12$), as $24 \cdot 6 = 12^2$ and $2(12) + 1 = 25 < 26 = 4(5) + 6$, giving $b_6(T_6) \ge 13 > 12$;
+\item $W = 7$: $T_7 = G_{6, 2}$ ($n = 28$, $B = 14$), as $28 \cdot 7 = 14^2$ and $2(14) + 2 = 30 < 31 = 4(6) + 7$, giving $b_7(T_7) \ge 15 > 14$;
+\item $W = 8$: $T_8 = G_6^+$ ($n = 32$, $B = 16$), as $32 \cdot 8 = 16^2$ and $b_8(G_6^+) \ge 17 > 16$;
+\item $W = 11$: $T_{11} = G_8$ ($n = 40$, $B = 21$), as $40 \cdot 11 = 440 \le 21^2$ and $2(21) = 42 < 43 = 4(8) + 11$, giving $b_{11}(G_8) \ge 22 > 21$;
+\item $W = 12$: $T_{12} = G_{9, 1}$ ($n = 44$, $B = 23$), as $44 \cdot 12 = 528 \le 23^2$ and $2(23) + 1 = 47 < 48 = 4(9) + 12$, giving $b_{12}(T_{12}) \ge 24 > 23$;
+\item $W = 16$: $T_{16} = G_{12}$ ($n = 60$, $B = 31$), as $60 \cdot 16 = 960 \le 31^2$ and $2(31) = 62 < 64 = 4(12) + 16$, giving $b_{16}(G_{12}) \ge 32 > 31$.
+\end{itemize}
+For all remaining $W \ge 5$ with $W \notin \{6, 7, 8, 11, 12, 16\}$, set $k = \lfloor 4W / 5 \rfloor$, $T_W = G_k$, and $B = 2W$. Then $k \ge 4$, $n = 5k \ge 20$, and $5k \le 4W$ implies $n W \le (2W)^2$, so $\lceil \sqrt{n W} \rceil \le 2W$. Writing $W = 5t + r$ with $t \ge 1$ and $r \in \{0, 1, 2, 3, 4\}$, we have $4k - 3W = 4(4t + \lfloor 4r / 5 \rfloor) - (15t + 3r) = t + 4 \lfloor 4r / 5 \rfloor - 3r$, which equals $t$ for $r \in \{0, 4\}$, $t - 3$ for $r = 1$, $t - 2$ for $r = 2$, and $t - 1$ for $r = 3$. Since $W \notin \{6, 7, 8, 11, 12, 16\}$, we have $4k - 3W \ge 1$ in every case, so $2B = 4W < 4k + W$ and $b_W(G_k) \ge 2W + 1 > 2W \ge \lceil \sqrt{n W} \rceil$. Transporting $T_W$ to $\{0, \ldots, n - 1\}$ via Corollary~\ref{cor:mono}(3) completes the proof.
+\end{proof}
+
+\section{Atomic Star-Subdivision Decomposition and the Sharp Two-Phase Theory}\label{sec:twophase}
+
+\subsection{Star-subdivision atoms and tree partition}\label{subsec:atoms}
+
+\begin{definition}[Star-subdivision atom]\label{def:atom}
+Let $T = (V, E)$ be a simple graph. A \emph{star-subdivision atom} $A$ in $T$ consists of a finite vertex set $V(A) \subseteq V$, a center $c \in V(A)$, integers $a, b \ge 0$ with $1 + a + 2b \ge 3$, leaves $\ell_1, \ldots, \ell_a \in V(A)$, midpoints $p_1, \ldots, p_b \in V(A)$, and tips $q_1, \ldots, q_b \in V(A)$ that are pairwise distinct, satisfy $|V(A)| = 1 + a + 2b$ (so $V(A) = \{c\} \sqcup \{\ell_1, \ldots, \ell_a\} \sqcup \{p_1, \ldots, p_b\} \sqcup \{q_1, \ldots, q_b\}$), and obey $c \ell_\mu \in E$ for all $1 \le \mu \le a$ and $c p_\nu, p_\nu q_\nu \in E$ for all $1 \le \nu \le b$.
+\end{definition}
+
+For a star-subdivision atom $A$ with parameters $(a, b)$ and size $|V(A)| = 1 + a + 2b \ge 3$, define its \emph{one-ball baseline coverage}
+\[
+c_1(A) = \begin{cases}
+3 & \text{if } (a, b) = (0, 1), \\
+1 + a + b & \text{otherwise.}
+\end{cases}
+\]
+Then $3 \le c_1(A) \le |V(A)|$ and $5 c_1(A) \ge |V(A)| + 10$: for $(a, b) = (0, 1)$, $|V(A)| = 3$, $c_1(A) = 3$, and $15 \ge 13$; otherwise $1 + a + 2b \ge 3$ and $(a, b) \ne (0, 1)$ imply $a + b \ge 2$, giving $c_1(A) \ge 3$ and $5(1 + a + b) - (1 + a + 2b + 10) = 4a + 3b - 6 \ge 3(a + b) - 6 \ge 0$.
+
+\begin{lemma}[Local covering options on an atom]\label{lem:atom-cov}
+Let $A$ be a star-subdivision atom in $T = (V, E)$ with parameters $(a, b)$. For $S \subseteq V(A)$, write $\cov_A(S) = |V(A) \cap N_T[S]|$, where $N_T[S] = \bigcup_{u \in S} N_T[u]$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{(Center-plus-tips option.)} For every integer $e \ge 0$, there exists $S \subseteq V(A)$ with $|S| \le 1 + e$ and $\cov_A(S) \ge \min(|V(A)|, c_1(A) + e)$.
+\item \emph{(Full-midpoint option.)} If $a = 0$ and $b \ge 1$, there exists $S \subseteq V(A)$ with $|S| \le b$ and $\cov_A(S) = |V(A)| = 1 + 2b$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), if $(a, b) = (0, 1)$, take $S = \{p_1\}$, so $|S| = 1 \le 1 + e$ and $V(A) = \{c, p_1, q_1\} \subseteq N_T[p_1]$. Otherwise set $t = \min(e, b)$ and $S = \{c, q_1, \ldots, q_t\} \subseteq V(A)$; then $|S| = 1 + t \le 1 + e$, and $V(A) \cap N_T[S]$ contains $c, \ell_1, \ldots, \ell_a, p_1, \ldots, p_b, q_1, \ldots, q_t$, giving $\cov_A(S) \ge 1 + a + b + \min(e, b) = \min(|V(A)|, c_1(A) + e)$. For~(2), take $S = \{p_1, \ldots, p_b\}$; since $b \ge 1$, $p_1$ covers $c$ and each $p_\nu$ covers $\{p_\nu, q_\nu\}$, so $V(A) \subseteq N_T[S]$.
+\end{proof}
+
+\begin{lemma}[Atomic partition of finite trees]\label{lem:atom-part}
+Every finite tree $T = (V, E)$ of order $n \ge 3$ admits a partition $V = V(A_1) \sqcup \cdots \sqcup V(A_m)$ into pairwise disjoint star-subdivision atoms in $T$.
+\end{lemma}
+
+\begin{proof}
+We proceed by strong induction on $n = |V| \ge 3$. Fix a root $r \in V$. For each $v \in V$, let $P_v$ be the unique simple path in $T$ from $r$ to $v$, let $d(v)$ be its length, and for each $u \in V$ let $T_u = \{v \in V : u \in V(P_v)\}$ be the descendant set of $u$. Calling $w$ a \emph{child} of $u$ when $uw \in E$ and $u \in V(P_w)$ (so $P_w = P_u \cdot (u, w)$ and $d(w) = d(u) + 1$), we have $T_u = \{u\} \sqcup \bigsqcup_{w \text{ child of } u} T_w$. For every $u \ne r$, let $\pi(u) \notin T_u$ be the parent of $u$ on $P_u$ (with $\pi(u) u \in E$), and note that $T[V \setminus T_u]$ is a tree: it is acyclic, and for every $v \in V \setminus T_u$ the path $P_v$ stays in $V \setminus T_u$ (any $z \in T_u$ on $P_v$ has $P_z$ as a prefix of $P_v$, forcing $u \in V(P_v)$) and connects $v$ to $r$.
+
+Since $T_r = V$ has size $n \ge 3$, we may select $u \in V$ with $|T_u| \ge 3$ maximizing $d(u)$. Every child $w$ of $u$ satisfies $d(w) = d(u) + 1 > d(u)$, hence $1 \le |T_w| \le 2$: either $T_w = \{w\}$ with $uw \in E$, or $T_w = \{w, q_w\}$ for a unique $q_w \ne w$ with $w q_w \in E$ (as $P_{q_w}$ extends $P_w$ by one edge). Listing the size-$1$ child subtrees as $\ell_1, \ldots, \ell_a$ and the size-$2$ child subtrees as $(p_1, q_1), \ldots, (p_b, q_b)$ makes $T_u$ a star-subdivision atom centered at $u$ of size $1 + a + 2b = |T_u| \ge 3$.
+
+If $u = r$, then $T_u = V$ and we are done. Otherwise let $R = V \setminus T_u$, of size $|R| \in \{1, \ldots, n - 3\}$ with $\pi(u) \in R$:
+\begin{itemize}[leftmargin=2em]
+\item if $|R| = 1$, then $R = \{\pi(u)\}$, and adjoining $\ell_{a + 1} = \pi(u)$ to $T_u$ forms a single atom with vertex set $V$ and parameters $(a + 1, b)$;
+\item if $|R| = 2$, write $R = \{p, q\}$ with $p = \pi(u)$; connectedness of $T[R]$ gives $pq \in E$, so adjoining $(p_{b + 1}, q_{b + 1}) = (p, q)$ to $T_u$ forms a single atom with vertex set $V$ and parameters $(a, b + 1)$;
+\item if $|R| \ge 3$, applying the induction hypothesis to $T[R]$ yields pairwise disjoint atoms $A_2, \ldots, A_m$ in $T[R]$ (hence in $T$) disjoint from $A_1 = T_u$, partitioning $V$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Sorted partial domination across atoms and proof of Theorem~\ref{thm:twophase}}\label{subsec:partial-dom}
+
+\begin{proposition}[Universal partial domination on an atomic partition]\label{prop:partial-dom}
+Let $T = (V, E)$ be a finite simple graph of order $n$ partitioned into pairwise disjoint star-subdivision atoms $A_1, \ldots, A_m$. For all integers $W \ge 1$ and $B$ satisfying $W \le B \le 2W$, $n \le 3B - 2W$, and $4n \le 10B - 5W$, there exists a subset $S \subseteq V$ with $|S| \le B - W$ and $|N_T[S]| + W \ge n$.
+\end{proposition}
+
+\begin{proof}
+Set $R = B - W$, so $0 \le R \le W$, $n = \sum_{i = 1}^m n_i$ with $n_i = |V(A_i)| = 1 + a_i + 2 b_i \ge 3$, $n \le 3R + W$, and $4n \le 10R + 5W$. Given nonnegative integers $(s_i, c_i)$ and local sets $S_i \subseteq V(A_i)$ with $|S_i| \le s_i$ and $\cov_{A_i}(S_i) \ge c_i$ for each $1 \le i \le m$, their union $S = \bigcup_{i = 1}^m S_i$ satisfies $|S| \le \sum_{i = 1}^m s_i$ and, by pairwise disjointness of $V(A_1), \ldots, V(A_m)$, $|N_T[S]| \ge \sum_{i = 1}^m c_i$. Write $c_{1, i} = c_1(A_i)$.
+
+\emph{Case~1: $R \le m$.} Apply Lemma~\ref{lem:atom-cov}(1) with $e = 0$ on $A_1, \ldots, A_R$ to achieve $(s_i, c_i) = (1, 3)$ (since $c_{1, i} \ge 3$), and set $S_i = \emptyset$ for $i > R$. Then $|S| \le R$ and $|N_T[S]| + W \ge 3R + W \ge n$.
+
+\emph{Case~2: $m < R \le m + |\mathcal{F}_2|$, where $\mathcal{F}_2 = \{i : a_i = 0 \text{ and } b_i = 2\}$.} Fix $\mathcal{A}_2 \subseteq \mathcal{F}_2$ of size $R - m$. Use Lemma~\ref{lem:atom-cov}(2) to achieve $(s_i, c_i) = (2, 5)$ for $i \in \mathcal{A}_2$, and Lemma~\ref{lem:atom-cov}(1) ($e = 0$) to achieve $(s_i, c_i) = (1, c_{1, i})$ for $i \notin \mathcal{A}_2$. Then $\sum_{i = 1}^m s_i = R$, and every $i$ satisfies $5 c_i \ge n_i + 10 s_i$ (both sides equal $25$ for $i \in \mathcal{A}_2$, and $5 c_{1, i} \ge n_i + 10$ for $i \notin \mathcal{A}_2$). Summing gives $5 |N_T[S]| \ge n + 10 R$; combining with $4n \le 10R + 5W$ yields $5(|N_T[S]| + W) \ge 5n$, so $|N_T[S]| + W \ge n$.
+
+\emph{Case~3: $R > m + |\mathcal{F}_2|$.} Let $\mathcal{F}_3 = \{i : a_i = 0 \text{ and } b_i \ge 3\}$, and set $E_0 = R - m - |\mathcal{F}_2| \ge 1$. Sort $\mathcal{F}_3$ with $b_i$ nondecreasing, let $\mathcal{U} \subseteq \mathcal{F}_3$ be the longest prefix with $\sum_{i \in \mathcal{U}} (b_i - 1) \le E_0$, set $e_{\mathrm{rem}} = E_0 - \sum_{i \in \mathcal{U}} (b_i - 1) \ge 0$, and define the baseline pairs
+\[
+(s_i, c_i) = \begin{cases}
+(2, 5) & \text{if } i \in \mathcal{F}_2, \\
+(b_i, 1 + 2 b_i) & \text{if } i \in \mathcal{U}, \\
+(1, c_{1, i}) & \text{otherwise,}
+\end{cases}
+\]
+realized via Lemma~\ref{lem:atom-cov}(2) on $\mathcal{F}_2 \cup \mathcal{U}$ and Lemma~\ref{lem:atom-cov}(1) ($e = 0$) elsewhere, so $\sum_{i = 1}^m s_i = R - e_{\mathrm{rem}}$.
+
+\emph{Subcase~3a: $\mathcal{U} = \mathcal{F}_3$.} Form the baseline union $S_0$ and adjoin $\min(e_{\mathrm{rem}}, |V \setminus N_T[S_0]|)$ vertices of $V \setminus N_T[S_0]$ to obtain $S$ with $|S| \le R$ and $|N_T[S]| \ge \min(n, \sum_{i = 1}^m c_i + e_{\mathrm{rem}})$. Every $i$ obeys $2 c_i \ge n_i + 2 s_i$: for $i \in \mathcal{F}_2$, $10 \ge 9$; for $i \in \mathcal{F}_3 = \mathcal{U}$, $2 + 4 b_i \ge 1 + 4 b_i$; for $(a_i, b_i) = (0, 1)$, $6 \ge 5$; and otherwise $a_i \ge 1$, giving $2(1 + a_i + b_i) \ge (1 + a_i + 2 b_i) + 2$. Summing gives $2(\sum_{i = 1}^m c_i + e_{\mathrm{rem}} + W) \ge n + 2(R + W)$. Since $R \le W$ implies $4n \le 10R + 5W \le 8R + 8W$, we have $n \le 2(R + W)$ and therefore $|N_T[S]| + W \ge n$.
+
+\emph{Subcase~3b: $\mathcal{U} \ne \mathcal{F}_3$.} Let $i_* \in \mathcal{F}_3 \setminus \mathcal{U}$ be the first element after $\mathcal{U}$ in the sorted order, and put $b_* = b_{i_*} \ge 3$. Then $b_i \le b_*$ for all $i \in \mathcal{U}$, $b_* \le b_i$ for all $i \in \mathcal{F}_3 \setminus \mathcal{U}$, and $0 \le e_{\mathrm{rem}} \le b_* - 2$. Alter the baseline only on $A_{i_*}$ by applying Lemma~\ref{lem:atom-cov}(1) with $e = e_{\mathrm{rem}}$, which yields $|S_{i_*}| \le 1 + e_{\mathrm{rem}}$ and $\cov_{A_{i_*}}(S_{i_*}) \ge \min(1 + 2 b_*, 1 + b_* + e_{\mathrm{rem}}) = c_{1, i_*} + e_{\mathrm{rem}}$. The resulting union $S$ satisfies $|S| \le R$ and $|N_T[S]| \ge C := \sum_{i = 1}^m c_i + e_{\mathrm{rem}}$.
+
+Suppose for contradiction that $C + W \le n - 1$, and define
+\[
+I = C + R - n = \sum_{i = 1}^m I_i + 2 e_{\mathrm{rem}}, \qquad II = 5 C - 10 R - n = \sum_{i = 1}^m II_i - 5 e_{\mathrm{rem}},
+\]
+where $I_i = c_i + s_i - n_i$ and $II_i = 5 c_i - 10 s_i - n_i$. Because $R \le W$, we have $I \le C + W - n \le -1$; because $10 R \ge 4n - 5W$, we have $II \le 5(n - 1 - W) - (4n - 5W) - n = -5 \le -1$. For integers $\alpha, \beta \ge 0$ with $\alpha \le 3\beta$, consider $\Phi_i(\alpha, \beta) = \alpha I_i + \beta II_i$:
+\begin{itemize}[leftmargin=2em]
+\item if $i \in \mathcal{F}_2$: $I_i = 2$, $II_i = 0$, and $\Phi_i = 2\alpha \ge 0$;
+\item if $i \in \mathcal{U}$: $I_i = b_i$, $II_i = 4 - 2 b_i$, and $\Phi_i = \alpha b_i + \beta(4 - 2 b_i)$;
+\item if $i \in \mathcal{F}_3 \setminus \mathcal{U}$: $I_i = 1 - b_i$, $II_i = 3 b_i - 6$, and $\Phi_i = (3\beta - \alpha) b_i + (\alpha - 6\beta)$;
+\item if $(a_i, b_i) = (0, 1)$: $I_i = 1$, $II_i = 2$, and $\Phi_i = \alpha + 2\beta \ge 0$;
+\item otherwise $n_i = 1 + a_i + 2 b_i \ge 3$ and $c_i = 1 + a_i + b_i$, so $\Phi_i = 4\beta a_i + (3\beta - \alpha) b_i + (\alpha - 6\beta)$, which is at least $\alpha + 2\beta \ge 0$ if $b_i = 0$ (then $a_i \ge 2$), at least $\beta \ge 0$ if $b_i = 1$ (then $a_i \ge 1$), and at least $4\beta + 2(3\beta - \alpha) + (\alpha - 6\beta) = 4\beta - \alpha \ge \beta \ge 0$ if $b_i \ge 2$ (then $a_i \ge 1$).
+\end{itemize}
+If $b_* = 3$, set $(\alpha, \beta) = (3, 2)$: every $i \in \mathcal{U}$ has $b_i = 3$ and $\Phi_i(3, 2) = 5 \ge 0$, every $i \in \mathcal{F}_3 \setminus \mathcal{U}$ has $\Phi_i(3, 2) = 3 b_i - 9 \ge 0$, and $e_{\mathrm{rem}} \le 1$, so $3 I + 2 II = \sum_{i = 1}^m \Phi_i(3, 2) - 4 e_{\mathrm{rem}} \ge -4$, contradicting $3 I + 2 II \le -13$. If $b_* \ge 4$, set $(\alpha, \beta) = (2, 1)$: every $i \in \mathcal{U}$ has $\Phi_i(2, 1) = 4 \ge 0$, every $i \in \mathcal{F}_3 \setminus \mathcal{U}$ has $\Phi_i(2, 1) = b_i - 4 \ge 0$ with $\Phi_{i_*}(2, 1) = b_* - 4$, and $e_{\mathrm{rem}} \le b_* - 2$, so $2 I + II = \sum_{i = 1}^m \Phi_i(2, 1) - e_{\mathrm{rem}} \ge (b_* - 4) - (b_* - 2) = -2$, contradicting $2 I + II \le -7$. Hence $C + W \ge n$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:twophase}]
+(1) Let $1 \le w_{\max} \le W \le B \le 2W$ with $n \le 3B - 2W$ and $4n \le 10B - 5W$. If $n \le 2$ and $B = W$, then $n \le W = B$, so $b_w(G) \le n \le B$ by Lemma~\ref{lem:cover}. If $n \le 2$ and $B > W$, pick a spanning tree $T$ of $G$ and $u_0 \in V(G)$; then $\lfloor (B - 1) / W \rfloor \ge 1$ and $B_T(u_0, 1) = V(G)$, so setting $x_i = u_0$ for all $i$ yields $b_w(G) \le b_W(T) \le B$ by Corollary~\ref{cor:mono}(1)--(2). If $n \ge 3$, fix a spanning tree $T$ of $G$, partition $T$ into atoms by Lemma~\ref{lem:atom-part}, and obtain $S \subseteq V(G)$ with $|S| \le B - W$ and $|V(G) \setminus N_T[S]| \le W$ from Proposition~\ref{prop:partial-dom}. Placing $S$ into the first $|S| \le B - W$ slots (each of radius at least $1$, covering $N_T[S]$), placing $V(G) \setminus N_T[S]$ into slots $B - W, \ldots, B - W + |V(G) \setminus N_T[S]| - 1$ as singletons, and filling any remaining slots arbitrarily gives $b_w(G) \le b_W(T) \le B$.
+
+(2) Assume $4n \le 15 W$ with $W = w_{\max} \ge 1$. Taking $B = 2W$ gives $3B - 2W = 4W > (15 / 4) W \ge n$ and $10B - 5W = 15W \ge 4n$, so part~(1) yields $b_w(G) \le 2W$. For the ratio bound, if $n \le W$ then $b_w(G) \le n \le \sqrt{n W} < (4 / \sqrt{15}) \sqrt{n W} + 1$. Assume $n \ge W + 1$ and set
+\[
+B_1 = \left\lfloor \frac{n + 2W + 2}{3} \right\rfloor, \qquad B_2 = \left\lfloor \frac{4n + 5W + 9}{10} \right\rfloor, \qquad B = \max(B_1, B_2).
+\]
+Then $3 B_1 \ge n + 2W$, $10 B_2 \ge 4n + 5W$, $B_1 \ge W + 1$, $B_1 \le 2W$ (as $n \le 4W - 1$ implies $n + 2W + 2 \le 6W + 1$), and $B_2 \le 2W$ (as $4n + 5W + 9 \le 20W + 9$). Part~(1) gives $b_w(G) \le B < \max((n + 2W) / 3, (4n + 5W) / 10) + 1$. For $0 < W \le n$ and $4n \le 15W$ (so $n < 4W$), we have
+\begin{align*}
+15(n + 2W)^2 - 144 n W &= 15 n^2 - 84 n W + 60 W^2 = 15(n - W)(n - 4W) - 9 n W < 0, \\
+15(4n + 5W)^2 - 1600 n W &= 240 n^2 - 1000 n W + 375 W^2 = 5(4n - 15W)(12n - 5W) \le 0,
+\end{align*}
+so both $(n + 2W) / 3$ and $(4n + 5W) / 10$ are at most $(4 / \sqrt{15}) \sqrt{n W}$ (with equality in the second at $4n = 15W$). Hence $b_w(G) < (4 / \sqrt{15}) \sqrt{n W} + 1$.
+
+(3) Set $W = w_{\max} \ge 1$ and $B = \lceil \sqrt{n W} \rceil \ge 1$, so $n W \le B^2$, and assume $n \le \lambda_* W$ with $\lambda_* = (15 + 5\sqrt{5}) / 8$. If $n \le W$, then $n^2 \le n W \le B^2$ and $b_w(G) \le n \le B$. Assume $n \ge W + 1$. Since $\sqrt{5} < 3$, we have $\lambda_* < 15 / 4 < 4$, so $W < n < 4W$, $W^2 < n W < 4 W^2$, and $W \le B \le 2W$. Moreover, $(n + 2W)^2 - 9 n W = (n - W)(n - 4W) < 0$ implies $(n + 2W)^2 < (3B)^2$ and $n \le 3B - 2W$; setting $\lambda_- = (15 - 5\sqrt{5}) / 8 < 1$ (as $\sqrt{5} > 7 / 5$), we have $\lambda_- W < W < n \le \lambda_* W$ and
+\[
+(4n + 5W)^2 - 100 n W = 16 n^2 - 60 n W + 25 W^2 = 16(n - \lambda_- W)(n - \lambda_* W) \le 0,
+\]
+so $(4n + 5W)^2 \le (10 B)^2$ and $4n \le 10B - 5W$. Part~(1) yields $b_w(G) \le B$.
+
+(4) Let $\lambda \in (\lambda_*, 4)$ and $\varepsilon > 0$. Then $\lambda > (15 + 10) / 8 > 3$, and $(4\lambda + 5)^2 - 100\lambda = 16(\lambda - \lambda_-)(\lambda - \lambda_*) > 0$, so $\delta = 4\lambda + 5 - 10\sqrt{\lambda} > 0$. Pick an integer $W > \max(5, 6 / \varepsilon, 6 / (4 - \lambda), 30 / \delta)$ and set $k = \lfloor \lambda W / 5 \rfloor$, so $\lambda W - 5 < 5k \le \lambda W$. Then $5k > 3 \cdot 5 - 5 = 10$ gives $k \ge 1$, and $-\varepsilon < -5 / W < 5k / W - \lambda \le 0$ gives $|5k / W - \lambda| < \varepsilon$. Put $B = \lceil \sqrt{5k W} \rceil$; since $W < 3W - 5 < 5k < 4W$, we have $W \le B \le 2W$. Finally, $B < \sqrt{5k W} + 1 \le \sqrt{\lambda}\, W + 1$ and $20 k + 5W > (4\lambda + 5) W - 20$ yield
+\[
+5\bigl((4k + W) - 2B\bigr) = (20 k + 5W) - 10 B > (4\lambda + 5 - 10\sqrt{\lambda}) W - 30 = \delta W - 30 > 0,
+\]
+so $2B < 4k + W$, and Lemmas~\ref{lem:chain} and~\ref{lem:twophase-lb} ($\eta = 0$) imply $b_W(G_k) \ge B + 1 > \lceil \sqrt{5k W} \rceil$.
+\end{proof}
+
+\section{Vertex-Weighted Spiders and the Sharp Path-Capacity Bound}\label{sec:spider}
+
+\subsection{Properties of the path-covering capacity}\label{subsec:cap}
+
+From~\eqref{eq:cap}, for integers $W \ge 1$ and $B \ge 0$, $\capf_W(B) = \sum_{r = 0}^{B - 1} (2 \lfloor r / W \rfloor + 1)$ satisfies $\capf_W(B + 1) = \capf_W(B) + 2 \lfloor B / W \rfloor + 1$.
+
+\begin{lemma}[Closed form and quadratic lower bound for $\capf_W$]\label{lem:cap}
+Let $W \ge 1$ be an integer.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For all integers $q \ge 0$ and $0 \le s \le W$, $\capf_W(q W + s) = W q^2 + s(2q + 1)$.
+\item For every integer $B \ge 0$, $B^2 \le W\, \capf_W(B)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(1), induction on $q$ gives $\capf_W(0) = 0$ and $\capf_W((q + 1) W) = W q^2 + W(2q + 1) = W(q + 1)^2$ (since $\lfloor (q W + j) / W \rfloor = q$ for $0 \le j < W$); adding $2 \lfloor (q W + j) / W \rfloor + 1 = 2q + 1$ for $0 \le j < s$ gives $\capf_W(q W + s) = W q^2 + s(2q + 1)$ for $0 \le s < W$, and $s = W$ matches $W(q + 1)^2$. For~(2), write $B = q W + s$ with $q = \lfloor B / W \rfloor$ and $0 \le s < W$; by~(1), $W\, \capf_W(B) - B^2 = W(W q^2 + s(2q + 1)) - (q W + s)^2 = s(W - s) \ge 0$.
+\end{proof}
+
+\subsection{Abstract spiders and repeated-radius tail packing}\label{subsec:tail}
+
+For an integer $d \ge 0$ and positive integers $\ell_1, \ldots, \ell_d \ge 1$, the \emph{abstract spider} $\mathcal{S}(\ell_1, \ldots, \ell_d)$ is the tree of order $1 + \sum_{j = 1}^d \ell_j$ whose vertex set consists of a hub $h$ and, for each leg $1 \le j \le d$, vertices $(j, 0), (j, 1), \ldots, (j, \ell_j - 1)$, with edges joining $h$ to $(j, 0)$ and $(j, b)$ to $(j, b + 1)$ for $0 \le b < \ell_j - 1$. Its graph distances are $\dist(h, h) = 0$, $\dist(h, (j, b)) = b + 1$, $\dist((j, a), (j, b)) = |a - b|$, and $\dist((j_1, a), (j_2, b)) = a + b + 2$ for $j_1 \ne j_2$.
+
+Every generalized spider $T = (V, E)$ is isomorphic to some $\mathcal{S}(\ell_1, \ldots, \ell_d)$: choose $h$ to be the unique vertex of degree at least $3$ if one exists, or any vertex of $T$ otherwise, list $N_T(h) = \{u_1, \ldots, u_d\}$, and root $T$ at $h$. Every $v \ne h$ has $\deg_T(v) \le 2$ and a unique parent at depth $d_T(v) - 1$, hence at most one child at depth $d_T(v) + 1$. Thus each descendant set $T_{u_j}$ forms a simple path $(u_j = v_{j, 0}, v_{j, 1}, \ldots, v_{j, \ell_j - 1})$ of length $\ell_j = |T_{u_j}| \ge 1$ with no edges between distinct $T_{u_j}$, and sending $h \mapsto h$ and $(j, b) \mapsto v_{j, b}$ yields $\mathcal{S}(\ell_1, \ldots, \ell_d) \cong T$.
+
+\begin{lemma}[Repeated-radius tail packing for short-legged spiders]\label{lem:tail}
+Let $W \ge 1$, $q \ge 2$, and $1 \le s \le W$ be integers, set $C = W q^2 + s(2q + 1)$ and $B' = q W + s - 1$, and let $\ell_1, \ldots, \ell_d$ ($d \ge 0$) satisfy $1 \le \ell_j \le 2q$ for all $j$ and $\sum_{j = 1}^d \ell_j \le C - 1$. Assume that it is not the case that
+\[
+W = 1, \qquad s = 1, \qquad \text{and} \qquad |\{j \in \{1, \ldots, d\} : \ell_j = q + 2\}| = q.
+\]
+Then there exist centers $x_0, \ldots, x_{B' - 1}$ in $S = \mathcal{S}(\ell_1, \ldots, \ell_d)$ such that every vertex $(j, b)$ with $b \ge q$ belongs to $B_S(x_i, \lfloor (B' - 1 - i) / W \rfloor)$ for some $0 \le i < B'$.
+\end{lemma}
+
+\begin{proof}
+Set $f_j = \max(\ell_j - q, 0) \in \{0, \ldots, q\}$ for $1 \le j \le d$, and for $0 \le k \le q - 1$ set $M_k = (s - 1) + (q - k) W$. Then $M_0 = B'$, $M_0 - M_1 = W$, and for $0 \le i < M_k$ one has $B' - 1 - i \ge k W$ and hence $r_i := \lfloor (B' - 1 - i) / W \rfloor \ge k$. Partition $\{j : f_j \ge 1\}$ into $\mathcal{F}_{\ge 3} = \{j : f_j \ge 3\}$, $\mathcal{F}_2 = \{j : f_j = 2\}$, and $\mathcal{F}_1 = \{j : f_j = 1\}$, so that
+\begin{equation}\label{eq:legsum}
+\sum_{j \in \mathcal{F}_{\ge 3}} (q + f_j) + (q + 2)|\mathcal{F}_2| + (q + 1)|\mathcal{F}_1| \le \sum_{j = 1}^d \ell_j \le C - 1.
+\end{equation}
+
+\emph{Step~1: Suffix bounds.} (a) For every integer $k \ge 2$ with $2k + 1 \le q$, let $\mathcal{A}_k = \{j : f_j \ge 2k\}$. Then $(q + 2k)|\mathcal{A}_k| \le C - 1 < C$, while $M_k + 1 = s + (q - k) W$ satisfies
+\[
+(q + 2k)\bigl(s + (q - k) W\bigr) - C = (k W - s)(q - 2k) - s \ge k W - 2s \ge 2(W - s) \ge 0
+\]
+(as $k W - s \ge 2W - s \ge s \ge 0$ and $q - 2k \ge 1$), giving $|\mathcal{A}_k| \le M_k$.
+
+(b) We have $|\mathcal{F}_{\ge 3}| \le M_1$: for $q = 2$, $\mathcal{F}_{\ge 3} = \emptyset$; for $q \ge 3$, $(q + 3)|\mathcal{F}_{\ge 3}| \le C - 1$ while
+\[
+(q + 3)\bigl(s + (q - 1) W\bigr) - C = W(q - 3) + (W - s) q + 2s \ge 2,
+\]
+so $(q + 3)|\mathcal{F}_{\ge 3}| < (q + 3)(M_1 + 1)$ and $|\mathcal{F}_{\ge 3}| \le M_1$.
+
+\emph{Step~2: Top-level excess and singleton budget.} Put $\mathcal{F}_q = \{j : f_j = q\}$, and set $e_{\mathrm{top}} = \max(|\mathcal{F}_q| - M_{q / 2}, 0)$ if $q \ge 4$ is even and $e_{\mathrm{top}} = 0$ otherwise. We prove that
+\begin{equation}\label{eq:three-ineq}
+e_{\mathrm{top}} \le W, \quad |\mathcal{F}_{\ge 3}| + |\mathcal{F}_2| + |\mathcal{F}_1| + e_{\mathrm{top}} \le M_0, \quad 2|\mathcal{F}_{\ge 3}| + 2|\mathcal{F}_2| + |\mathcal{F}_1| + e_{\mathrm{top}} \le 2 M_1 + W.
+\end{equation}
+
+Suppose first that $e_{\mathrm{top}} = 0$. Clearly $0 \le W$. From~\eqref{eq:legsum}, $(q + 1)(|\mathcal{F}_{\ge 3}| + |\mathcal{F}_2| + |\mathcal{F}_1|) \le C - 1 < C \le C + q(W - s) = (q + 1)(M_0 + 1)$, giving the second bound. Doubling~\eqref{eq:legsum} and using $2(q + 3) > 2(q + 2)$ and $2(q + 1) > q + 2$ yields $(q + 2)(2|\mathcal{F}_{\ge 3}| + 2|\mathcal{F}_2| + |\mathcal{F}_1|) \le 2(C - 1)$, while $2 M_1 + W + 1 = 2s - 1 + (2q - 1) W$ satisfies
+\[
+(q + 2)\bigl(2s - 1 + (2q - 1) W\bigr) - 2(C - 1) = 2(W - s)(q - 1) + (W - 1) q \ge 0.
+\]
+If $W \ge 2$, the right-hand side is at least $q > 0$, giving the third bound. If $W = 1$, then $s = 1$, the right-hand side is $0$, and $C - 1 = q(q + 2)$; either $(q + 2)(2|\mathcal{F}_{\ge 3}| + 2|\mathcal{F}_2| + |\mathcal{F}_1|) < 2(C - 1)$ (giving the third bound) or equality holds throughout, which forces $|\mathcal{F}_{\ge 3}| = |\mathcal{F}_1| = 0$ and $|\mathcal{F}_2| = q$, excluded by hypothesis.
+
+Suppose next that $e_{\mathrm{top}} \ge 1$, so $q = 2k$ with $k \ge 2$, $\mathcal{F}_q \subseteq \mathcal{F}_{\ge 3}$, and $|\mathcal{F}_q| = M_k + e_{\mathrm{top}}$. Put $n_3' = |\mathcal{F}_{\ge 3} \setminus \mathcal{F}_q|$, so $|\mathcal{F}_{\ge 3}| = M_k + e_{\mathrm{top}} + n_3'$. Using $C - 1 = 4 k^2 W + s(4k + 1) - 1 = 4k(M_k + 1) + (s - 1)$ in~\eqref{eq:legsum} and subtracting $4k(M_k + 1)$ gives
+\[
+4k(e_{\mathrm{top}} - 1) + (2k + 3) n_3' + (2k + 2)|\mathcal{F}_2| + (2k + 1)|\mathcal{F}_1| \le s - 1 \le W - 1.
+\]
+In particular, $4k(e_{\mathrm{top}} - 1) \le W - 1$ implies $e_{\mathrm{top}} \le W$. Set $R_* = (s - 1) - 4k(e_{\mathrm{top}} - 1) \ge 0$. Since $M_0 = M_k + k W$ and $2 M_1 + W = 2 M_k + (2k - 1) W$, the remaining two inequalities in~\eqref{eq:three-ineq} reduce to $n_3' + |\mathcal{F}_2| + |\mathcal{F}_1| + 2 e_{\mathrm{top}} \le k W$ and $2 n_3' + 2|\mathcal{F}_2| + |\mathcal{F}_1| + 3 e_{\mathrm{top}} \le (2k - 1) W$. When $W = 1$, we have $s = 1$, $e_{\mathrm{top}} = 1$, $R_* = 0$, $n_3' = |\mathcal{F}_2| = |\mathcal{F}_1| = 0$, $2 \le k$, and $3 \le 2k - 1$. Assume $W \ge 2$. First, $(2k + 1)(n_3' + |\mathcal{F}_2| + |\mathcal{F}_1| + 2 e_{\mathrm{top}}) \le R_* + 2(2k + 1) e_{\mathrm{top}} = (s - 1) + 4k + 2 e_{\mathrm{top}}$; since $2 e_{\mathrm{top}} \le 2 + (W - 1) / (2k) < W + 2$ implies $2 e_{\mathrm{top}} \le W + 1$, this is at most $2W + 4k < 2 k^2 W + k W + 2k + 1 = (2k + 1)(k W + 1)$, yielding $n_3' + |\mathcal{F}_2| + |\mathcal{F}_1| + 2 e_{\mathrm{top}} \le k W$. Second, $(2k + 2)(2 n_3' + 2|\mathcal{F}_2| + |\mathcal{F}_1| + 3 e_{\mathrm{top}}) \le 2 R_* + 3(2k + 2) e_{\mathrm{top}} = 2(s - 1) + 8k - (2k - 6) e_{\mathrm{top}}$. If $k = 2$, then $8(e_{\mathrm{top}} - 1) \le W - 1$ gives $4(2(s - 1) + 16 + 2 e_{\mathrm{top}}) \le 9(W - 1) + 72 = 9W + 63 < 72W + 24 = 4 \cdot 6(3W + 1)$ (as $W \ge 2$); if $k \ge 3$, then $2k - 6 \ge 0$ gives $2(s - 1) + 8k - (2k - 6) e_{\mathrm{top}} \le 2(W - 1) + 8k < (2k + 2)((2k - 1) W + 1)$ (as $(2k + 2)(2k - 1) W - 2W = (4 k^2 + 2k - 4) W \ge 2(4 k^2 + 2k - 4) > 8k$). Dividing by $2k + 2$ gives $2 n_3' + 2|\mathcal{F}_2| + |\mathcal{F}_1| + 3 e_{\mathrm{top}} \le (2k - 1) W$, proving~\eqref{eq:three-ineq}.
+
+\emph{Step~3: Ball assignment.} Sort $\mathcal{F}_{\ge 3} = \{j_0, \ldots, j_{|\mathcal{F}_{\ge 3}| - 1}\}$ with $f_{j_0} \ge f_{j_1} \ge \cdots$. For $0 \le i < |\mathcal{F}_{\ge 3}|$ (so $i < M_1$ and $r_i \ge 1$), set $x_i = (j_i, \min(q + \min(r_i, q - 1), \ell_{j_i} - 1))$; the ball $B_S(x_i, r_i)$ covers $(j_i, q), \ldots, (j_i, \min(q + 2 r_i, \ell_{j_i} - 1))$, hence the full uncovered tail of leg $j_i$ whenever $m := f_{j_i} \le 2 r_i + 1$. If $m = 3$, then $2 r_i + 1 \ge 3 = m$. If $m \ge 4$, let $k = \lfloor m / 2 \rfloor \ge 2$, so $i + 1 \le |\{j : f_j \ge 2k\}|$: when $2k + 1 \le q$, Step~1(a) gives $i < M_k$, $r_i \ge k$, and $2 r_i + 1 \ge 2k + 1 \ge m$; otherwise $q = 2k = m$ and $j_i \in \mathcal{F}_q$, so either $i < M_k$ (giving $r_i \ge k$ and full coverage) or $M_k \le i < M_k + e_{\mathrm{top}} \le M_k + W = M_{k - 1}$ (giving $r_i \ge k - 1$, covering $(j_i, q), \ldots, (j_i, 2q - 2)$ and leaving at most the single tip $(j_i, 2q - 1)$).
+
+Let $U_+ = M_1 - |\mathcal{F}_{\ge 3}| \ge 0$ be the count of remaining positive-radius slots $\{|\mathcal{F}_{\ge 3}|, \ldots, M_1 - 1\}$. Set $p_2 = \min(U_+, |\mathcal{F}_2|)$ and $p_1 = \min(U_+ - p_2, |\mathcal{F}_1|)$; place $p_2$ centers at $(j, q + 1)$ on the first $p_2$ legs of $\mathcal{F}_2$ (covering both $(j, q)$ and $(j, q + 1)$) and $p_1$ centers at $(j, q)$ on the first $p_1$ legs of $\mathcal{F}_1$. The count $N_0$ of still-uncovered vertices $(j, b)$ with $b \ge q$ satisfies $N_0 \le e_{\mathrm{top}} + 2(|\mathcal{F}_2| - p_2) + (|\mathcal{F}_1| - p_1) \le W$ by~\eqref{eq:three-ineq} and $M_0 - M_1 = W$: if $U_+ \ge |\mathcal{F}_2| + |\mathcal{F}_1|$, then $N_0 \le e_{\mathrm{top}} \le W$; if $|\mathcal{F}_2| \le U_+ < |\mathcal{F}_2| + |\mathcal{F}_1|$, then $N_0 \le e_{\mathrm{top}} + |\mathcal{F}_1| + |\mathcal{F}_2| + |\mathcal{F}_{\ge 3}| - M_1 \le M_0 - M_1 = W$; and if $U_+ < |\mathcal{F}_2|$, then $N_0 \le e_{\mathrm{top}} + 2|\mathcal{F}_2| + |\mathcal{F}_1| + 2|\mathcal{F}_{\ge 3}| - 2 M_1 \le W$. Placing these $N_0$ vertices into the final $W$ slots $\{M_1, \ldots, M_0 - 1\}$ (and $h$ in any spare slot) covers every $(j, b)$ with $b \ge q$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:spider}}\label{subsec:proof-spider}
+
+\begin{proposition}[Uniform-weight capacity covering of abstract spiders]\label{prop:spider-cov}
+Let $W \ge 1$ and $B \ge 1$ be integers. For every abstract spider $S = \mathcal{S}(\ell_1, \ldots, \ell_d)$ with $\ell_j \ge 1$ for all $j$ and $1 + \sum_{j = 1}^d \ell_j \le \capf_W(B)$, there exist $x_0, \ldots, x_{B - 1} \in V(S)$ such that $V(S) = \bigcup_{i = 0}^{B - 1} B_S(x_i, \lfloor (B - 1 - i) / W \rfloor)$.
+\end{proposition}
+
+\begin{proof}
+Fix $W \ge 1$ and induct strongly on $B \ge 1$. If $B \le W$, then $\capf_W(B) = B$ by Lemma~\ref{lem:cap}(1), so $|V(S)| \le B$ and listing $V(S)$ covers it with singletons.
+
+Assume $B > W$, and write $q = \lfloor (B - 1) / W \rfloor \ge 1$ and $s = B - q W \in \{1, \ldots, W\}$, so $x_0$ has radius $q$, $\capf_W(B) = W q^2 + s(2q + 1)$, and $\capf_W(B) = \capf_W(B - 1) + (2q + 1)$.
+
+\emph{Case~1: Some leg $j_0$ has $\ell_{j_0} \ge 2q + 1$.} Set $x_0 = (j_0, \ell_{j_0} - 1 - q)$, covering the last $2q + 1$ vertices of leg $j_0$. Deleting leg $j_0$ (if $\ell_{j_0} = 2q + 1$) or truncating it to length $\ell_{j_0} - (2q + 1)$ (if $\ell_{j_0} > 2q + 1$) gives an isometrically embedded spider $S'$ with $|V(S')| = |V(S)| - (2q + 1) \le \capf_W(B - 1)$, and the induction hypothesis on $(S', B - 1)$ supplies $x_1, \ldots, x_{B - 1}$ covering $V(S')$.
+
+\emph{Case~2: Every $\ell_j \le 2q$ and $q = 1$.} Set $x_0 = h$ (radius $1$), covering $h$ and all $(j, 0)$. The set $\mathcal{S}_2 = \{j : \ell_j = 2\}$ obeys $2|\mathcal{S}_2| \le \sum_{j = 1}^d \ell_j \le W + 3s - 1 \le 2(W + s - 1) + 1$ (as $s \le W$), so $|\mathcal{S}_2| \le W + s - 1 = B - 1$, and the remaining slots cover $\{(j, 1) : j \in \mathcal{S}_2\}$ as singletons.
+
+\emph{Case~3: Every $\ell_j \le 2q$, $q \ge 2$, $W = 1$, $s = 1$, and $|\{j : \ell_j = q + 2\}| = q$.} Here $B = q + 1$ (with radii $q - i$) and $\sum_{j = 1}^d \ell_j \le q(q + 2)$, forcing $d = q$ and $\ell_j = q + 2$ for every $1 \le j \le q$. Set $x_0 = (1, 0)$ (radius $q$, covering $h$, $(1, 0), \ldots, (1, q)$, and $(j, 0), \ldots, (j, q - 2)$ for all $2 \le j \le q$), $x_{j - 1} = (j, q)$ for $2 \le j \le q$ (radius $q - j + 1 \ge 1$, covering $(j, q - 1), (j, q), (j, q + 1)$), and $x_q = (1, q + 1)$ (radius $0$).
+
+\emph{Case~4: Every $\ell_j \le 2q$, $q \ge 2$, and Case~3 fails.} Set $x_0 = h$ (radius $q$), covering $h$ and all $(j, b)$ with $0 \le b \le q - 1$, and apply Lemma~\ref{lem:tail} with $B' = B - 1$ to obtain $x_1, \ldots, x_{B - 1}$ covering all $(j, b)$ with $b \ge q$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:spider}]
+For~(1), fix an isomorphism $\varphi : S \to T$ from an abstract spider $S = \mathcal{S}(\ell_1, \ldots, \ell_d)$ of order $n \le \capf_W(B)$; Proposition~\ref{prop:spider-cov} and Corollary~\ref{cor:mono}(1)--(3) give $b_w(T) \le b_W(T) = b_W(S) \le B$. For~(2), put $W = w_{\max} \ge 1$ and $B = \lceil \sqrt{n W} \rceil \ge 1$; Lemma~\ref{lem:cap}(2) gives $W n \le B^2 \le W\, \capf_W(B)$, so $n \le \capf_W(B)$ and~(1) yields $b_w(T) \le B$. Part~(3) is immediate from~(2) because every spider is a generalized spider.
+\end{proof}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All definitions and theorems in Sections~\ref{sec:intro}--\ref{sec:spider} are formalized and machine-checked in Lean~4 (toolchain \texttt{leanprover/lean4:v4.35.0-rc2}) against Mathlib in the module \texttt{Arxiv261202839.lean}, relying exclusively on the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. Table~\ref{tab:lean} records the correspondence between the mathematical statements in this paper and the exported declarations in namespace \texttt{Arxiv261202839}.
+
+\begin{table}[htbp]
+\centering
+\caption{Exported declarations in \texttt{Arxiv261202839.lean} (namespace \texttt{Arxiv261202839}).}\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Declaration & Line & Result \\
+\midrule
+\leandecl{completesIn\_iff\_weightedCover} & \texttt{\#L390} & Lemma~\ref{lem:cover} ($(1) \iff (3)$) \\
+\leandecl{burningNumber\_le\_iff\_weightedCover} & \texttt{\#L466} & Lemma~\ref{lem:cover} ($(2) \iff (3)$) \\
+\leandecl{qBurningNumber\_eq\_ceil\_div} & \texttt{\#L770} & Proposition~\ref{prop:qburn} \\
+\leandecl{chainTree\_isTree\_and\_maxDeg} & \texttt{\#L961} & Theorem~\ref{thm:disproof}(1), Lemma~\ref{lem:chain} \\
+\leandecl{burningNumber\_chainTree\_infinite} & \texttt{\#L1192} & Theorem~\ref{thm:disproof}(2), Proposition~\ref{prop:chain-exact} \\
+\leandecl{burningNumber\_chainTree\_four} & \texttt{\#L1306} & Theorem~\ref{thm:disproof}(2) ($G_4$, $w \equiv 5$) \\
+\leandecl{not\_arxiv\_2612\_02839} & \texttt{\#L1323} & Refutation of Conjecture~\ref{conj:main} \\
+\leandecl{unbounded\_additive\_gap} & \texttt{\#L1355} & Theorem~\ref{thm:disproof}(3) \\
+\leandecl{tendsto\_burningNumber\_ratio} & \texttt{\#L1431} & Theorem~\ref{thm:disproof}(4) \\
+\leandecl{qBurningNumber\_chainTree\_gt\_ceil\_sqrt} & \texttt{\#L1486} & Theorem~\ref{thm:disproof}(5) \\
+\leandecl{exists\_maxDeg4\_tree\_counterexample\_of\_five\_le} & \texttt{\#L1914} & Theorem~\ref{thm:disproof}(6) \\
+\leandecl{two\_phase\_burning\_upper\_bound} & \texttt{\#L3249} & Theorem~\ref{thm:twophase}(1) \\
+\leandecl{burningNumber\_le\_two\_mul\_maxWeight} & \texttt{\#L3319} & Theorem~\ref{thm:twophase}(2) ($b_w \le 2 w_{\max}$) \\
+\leandecl{two\_phase\_ratio\_upper\_bound} & \texttt{\#L3328} & Theorem~\ref{thm:twophase}(2) ($4 / \sqrt{15}$ bound) \\
+\leandecl{burningNumber\_le\_ceil\_sqrt\_of\_subcritical} & \texttt{\#L3399} & Theorem~\ref{thm:twophase}(3) \\
+\leandecl{exists\_chainTree\_counterexample\_near\_ratio} & \texttt{\#L3444} & Theorem~\ref{thm:twophase}(4) \\
+\leandecl{generalizedSpider\_burningNumber\_le\_of\_le\_pathCapacity} & \texttt{\#L4667} & Theorem~\ref{thm:spider}(1) \\
+\leandecl{generalizedSpider\_burningNumber\_le\_ceil\_sqrt} & \texttt{\#L4730} & Theorem~\ref{thm:spider}(2) \\
+\leandecl{spider\_burningNumber\_le\_ceil\_sqrt} & \texttt{\#L4749} & Theorem~\ref{thm:spider}(3) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{AAMR26}
+Ali Abdoli Masinan, Ayda Ataiy, Hourieh Mehrabiun, and Mohammad Reza Rahmani, \emph{Vertex-Weighted Graph Burning: Bounds and Algorithms}, preprint (2026), arXiv:2612.02839v1, \url{https://arxiv.org/abs/2612.02839v1}.
+
+\bibitem{BBBCKPR23}
+Paul Bastide, Marthe Bonamy, Anthony Bonato, Pierre Charbit, Shahin Kamali, Th\'eo Pierron, and Mika\"el Rabie, \emph{Improved Pyrotechnics: Closer to the Burning Number Conjecture}, Electron.\ J.\ Combin.\ \textbf{30} (2023), no.~4, Paper No.~P4.2, \href{https://doi.org/10.37236/11113}{doi:10.37236/11113}.
+
+\bibitem{BBJRR17}
+St\'ephane Bessy, Anthony Bonato, Jeannette Janssen, Dieter Rautenbach, and Elham Roshanbin, \emph{Burning a graph is hard}, Discrete Appl.\ Math.\ \textbf{232} (2017), 73--87, \href{https://doi.org/10.1016/j.dam.2017.07.016}{doi:10.1016/j.dam.2017.07.016}.
+
+\bibitem{BBJRR18}
+St\'ephane Bessy, Anthony Bonato, Jeannette Janssen, Dieter Rautenbach, and Elham Roshanbin, \emph{Bounds on the burning number}, Discrete Appl.\ Math.\ \textbf{235} (2018), 16--22, \href{https://doi.org/10.1016/j.dam.2017.09.012}{doi:10.1016/j.dam.2017.09.012}.
+
+\bibitem{BJR16}
+Anthony Bonato, Jeannette Janssen, and Elham Roshanbin, \emph{How to Burn a Graph}, Internet Math.\ \textbf{12} (2016), no.~1--2, 85--100, \href{https://doi.org/10.1080/15427951.2015.1103339}{doi:10.1080/15427951.2015.1103339}.
+
+\bibitem{BL19}
+Anthony Bonato and Thomas Lidbetter, \emph{Bounds on the burning numbers of spiders and path-forests}, Theoret.\ Comput.\ Sci.\ \textbf{794} (2019), 12--19, \href{https://doi.org/10.1016/j.tcs.2018.05.035}{doi:10.1016/j.tcs.2018.05.035}.
+
+\bibitem{MS89}
+William McCuaig and Bruce Shepherd, \emph{Domination in graphs with minimum degree two}, J.~Graph Theory \textbf{13} (1989), no.~6, 749--762, \href{https://doi.org/10.1002/jgt.3190130610}{doi:10.1002/jgt.3190130610}.
+
+\bibitem{MM75}
+A.~Meir and J.~W.~Moon, \emph{Relations between packing and covering numbers of a tree}, Pacific J.\ Math.\ \textbf{61} (1975), no.~1, 225--233, \href{https://doi.org/10.2140/pjm.1975.61.225}{doi:10.2140/pjm.1975.61.225}.
+
+\bibitem{MRPR22}
+Debajyoti Mondal, Angelin Jemima Rajasingh, N.~Parthiban, and Indra Rajasingh, \emph{APX-hardness and approximation for the $k$-burning number problem}, Theoret.\ Comput.\ Sci.\ \textbf{932} (2022), 21--30, \href{https://doi.org/10.1016/j.tcs.2022.08.001}{doi:10.1016/j.tcs.2022.08.001}.
+
+\bibitem{NT24}
+Sergey Norin and J\'er\'emie Turcotte, \emph{The burning number conjecture holds asymptotically}, J.~Combin.\ Theory Ser.~B \textbf{168} (2024), 208--235, \href{https://doi.org/10.1016/j.jctb.2024.05.003}{doi:10.1016/j.jctb.2024.05.003}.
+
+\bibitem{TT20}
+Ta Sheng Tan and Wen Chean Teh, \emph{Graph burning: Tight bounds on the burning numbers of path forests and spiders}, Appl.\ Math.\ Comput.\ \textbf{385} (2020), Article~125447, \href{https://doi.org/10.1016/j.amc.2020.125447}{doi:10.1016/j.amc.2020.125447}.
+
+\end{thebibliography}
+
+\end{document}

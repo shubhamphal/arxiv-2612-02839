@@ -1,0 +1,31 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "enable_nanoda": true,
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "theorem_names": [
+    "Arxiv261202839.completesIn_iff_weightedCover",
+    "Arxiv261202839.burningNumber_le_iff_weightedCover",
+    "Arxiv261202839.qBurningNumber_eq_ceil_div",
+    "Arxiv261202839.chainTree_isTree_and_maxDeg",
+    "Arxiv261202839.burningNumber_chainTree_infinite",
+    "Arxiv261202839.burningNumber_chainTree_four",
+    "Arxiv261202839.not_arxiv_2612_02839",
+    "Arxiv261202839.unbounded_additive_gap",
+    "Arxiv261202839.tendsto_burningNumber_ratio",
+    "Arxiv261202839.qBurningNumber_chainTree_gt_ceil_sqrt",
+    "Arxiv261202839.exists_maxDeg4_tree_counterexample_of_five_le",
+    "Arxiv261202839.two_phase_burning_upper_bound",
+    "Arxiv261202839.burningNumber_le_two_mul_maxWeight",
+    "Arxiv261202839.two_phase_ratio_upper_bound",
+    "Arxiv261202839.burningNumber_le_ceil_sqrt_of_subcritical",
+    "Arxiv261202839.exists_chainTree_counterexample_near_ratio",
+    "Arxiv261202839.generalizedSpider_burningNumber_le_of_le_pathCapacity",
+    "Arxiv261202839.generalizedSpider_burningNumber_le_ceil_sqrt",
+    "Arxiv261202839.spider_burningNumber_le_ceil_sqrt"
+  ]
+}
